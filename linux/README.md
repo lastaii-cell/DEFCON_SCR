@@ -76,8 +76,26 @@ a tiling compositor can still have opinions. A window rule settles it:
 windowrulev2 = fullscreen, title:^(DEFCON)$
 ```
 
-The first line the saver prints says which video driver SDL picked. `wayland` is native;
-`x11` means it went through XWayland, which works but is worth knowing.
+## X11 or Wayland
+
+The saver prints which video driver SDL picked. It will say `x11` out of the box even on a
+Wayland session, because the SDL bundled in the tarball — Silk.NET ships 2.30.1 — is built
+without Wayland support. Checked rather than assumed: that library contains `libX11.so` and
+`XOpenDisplay` but not one of `wl_compositor`, `xdg_wm_base` or `libwayland-client.so`. So
+`SDL_VIDEODRIVER=wayland` will not help; it cannot.
+
+XWayland is fine and everything works through it. It does cost an extra copy, and it leaves
+window sizing to the X server rather than the compositor, which a tiling WM may have opinions
+about. For native Wayland, use the system SDL, which on Arch is built with it:
+
+```bash
+sudo pacman -S sdl2
+rm libSDL2-2.0.so          # in the extracted folder, next to the binary
+./defcon-saver --fullscreen
+```
+
+With the bundled copy gone, the loader falls through to the system one. The driver line should
+then say `wayland`. Put the file back if anything breaks — nothing else depends on which it is.
 
 ## Building from source
 

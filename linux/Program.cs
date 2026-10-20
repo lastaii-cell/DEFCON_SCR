@@ -158,7 +158,23 @@ internal static unsafe class Program
         }
 
         Console.WriteLine($"DEFCON saver  {w}x{h}  {(fullscreen ? "fullscreen" : "window")}");
-        Console.WriteLine($"  video driver : {sdl.GetCurrentVideoDriverS()}");
+        string driver = sdl.GetCurrentVideoDriverS();
+        Console.WriteLine($"  video driver : {driver}");
+
+        // The SDL that ships inside this build is compiled X11-only, so on a Wayland session
+        // it lands on XWayland. That works, but it costs a copy and it hands window sizing to
+        // the X server rather than the compositor, which a tiling WM may not do what you want
+        // with. The system SDL on Arch does speak Wayland.
+        if (driver == "x11" &&
+            string.Equals(Environment.GetEnvironmentVariable("XDG_SESSION_TYPE"),
+                          "wayland", StringComparison.OrdinalIgnoreCase))
+        {
+            Console.WriteLine("  note         : this is XWayland, not native Wayland. The bundled SDL");
+            Console.WriteLine("                 is built without Wayland support. For native Wayland:");
+            Console.WriteLine("                   sudo pacman -S sdl2");
+            Console.WriteLine("                   rm libSDL2-2.0.so    # next to this binary");
+            Console.WriteLine("                 which makes it load the system SDL instead.");
+        }
         Console.WriteLine($"  drawing      : {target.Backend}, bloom {cfg.Bloom}, " +
                           $"scanlines {(cfg.Scanlines ? "on" : "off")}");
         Console.WriteLine($"  settings     : {source}");
