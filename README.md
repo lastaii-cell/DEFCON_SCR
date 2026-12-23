@@ -5,7 +5,7 @@ Mac-only DEFCON Globe screensaver that Ambrosia shipped alongside it. A vector g
 slowly against near-black space while six blocs fight a full nuclear exchange on it: fleets
 put to sea, radar sweeps, bombers scramble, and at DEFCON 1 the missiles fly.
 
-![DEFCON 1 over the Pacific, a detonation burning on the limb](screenshots/defcon1-exchange.png)
+![DEFCON 1: Moscow, Luanda and Nairobi hit, with missiles crossing the pole](screenshots/defcon1-exchange.png)
 
 Nothing here is Introversion's code or art — it is an original build that borrows the look.
 
@@ -16,9 +16,9 @@ A complete war runs in about five and a half minutes, then resets with a fresh s
 | Phase | Roughly | What happens |
 |---|---|---|
 | DEFCON 5 | 42 s | Silos, radar and airbases fade in; fleets form up and put to sea |
-| DEFCON 4 | 30 s | Fleets manoeuvre in formation, radar sweeps turn. Surface ships keep below 66 degrees; only submarines work under the ice |
-| DEFCON 3 | 30 s | Fighters and bombers launch from airbases and from carrier decks |
-| DEFCON 2 | 28 s | Weapons free — ships and aircraft start shooting |
+| DEFCON 4 | 30 s | Radar goes live, fleets manoeuvre in formation. Surface ships keep below 66 degrees; only submarines work under the ice |
+| DEFCON 3 | 30 s | Conventional war: aircraft launch from airbases and carrier decks, and everything may shoot |
+| DEFCON 2 | 28 s | The same, with the clock running down to release |
 | DEFCON 1 | 165 s | Nuclear release: ICBMs, SLBMs, interceptors, cities burn. Hidden orbital platforms unmask and open fire |
 | Aftermath | 26 s | "END OF SIMULATION", final tally, then a new world |
 
@@ -29,6 +29,27 @@ Fleets at sea and air patrols up at DEFCON 3, before anything has been fired:
 And five and a half minutes later, with the tally up and the map gone quiet:
 
 ![The aftermath screen, with the final casualty tally](screenshots/aftermath.png)
+
+## What comes from the original
+
+The rules follow the game's where a demo that plays itself can use them:
+
+- Each bloc has six silos of ten missiles, seven radars and four airbases.
+- **A silo defends or launches, never both.** On watch it shoots down aircraft and incoming
+  warheads and is drawn as a tilted box launcher; when its turn comes it opens up as a triangle,
+  gives its position away (LAUNCH DETECTED, with a yellow trefoil) and stops defending. Each
+  bloc's silos switch over one after another rather than all together.
+- A silo takes three hits to destroy and an airbase two, and each hit costs it half of what it
+  has left.
+- Submarines stay down, drawn faint, until they surface to fire.
+- A red trefoil under a city means a warhead is on its way to it, and a strike is announced over
+  the place it happened, with that city's dead.
+- The Middle East belongs to Asia, Ukraine and Belarus to Europe, and the Soviet cities have
+  their period names.
+
+So does the look: a deep blue sea that brightens toward every coast, near-black land, one pale
+blue for all coastlines, ships and bases as side-on silhouettes, cities as diamonds, dashed
+missile tracks, and solid white fireballs.
 
 ## Orbital platforms
 
@@ -47,8 +68,8 @@ sixteen rounds to pay for it.
 ![Orbital platforms in their tracks, with an orbital strike in the log](screenshots/orbital-platforms.png)
 
 The coloured arcs are the stretch of orbit each platform is about to fly through. A beam is
-mid-strike at the bottom of the globe, and the log carries the strikes and their follow-up
-restrikes as they land.
+mid-strike at the bottom of the globe, on Kinshasa, and the log carries the strikes and their
+follow-up restrikes as they land.
 
 A platform is not defenceless. It carries five interceptors and will put one in the way of an
 anti-satellite shot climbing toward it, one at a time and never two at the same round. They
@@ -56,12 +77,12 @@ work about half the time: at a certainty five of them made a platform almost unk
 took the silos out of the picture entirely, so a miss leaves the shot climbing and costs the
 platform another round.
 
-Silos shoot back. Roughly one round in six goes to a direct-ascent anti-satellite shot at a
-platform high enough above the silo's horizon to be engaged. Those climb out of the atmosphere
-under their own guidance and chase the platform to wherever it has moved. A cycle fields six
-to twelve platforms, one or two per bloc. Over the reference scenario — `/m`, which runs the
-fixed seed and counts them — that came to eleven platforms, 121 laser strikes, 31
-anti-satellite shots of which 19 were intercepted, and six platforms knocked down.
+Silos on watch shoot back, with a direct-ascent anti-satellite shot at any platform high enough
+above the silo's horizon to be engaged. They need eighteen seconds to track the platforms after
+they unmask; without that every silo opened up at once and the platforms were gone before they
+had done much. The shots climb out of the atmosphere under their own guidance and chase the
+platform to wherever it has moved. Over eight scenarios (`/m` with `DEFCON_SEED` 1 to 8) that
+came to 70 platforms, 769 laser strikes, 186 anti-satellite shots and 44 platforms knocked down.
 
 Each cycle randomises the alliances (two blocs / three pacts / asymmetric / free-for-all),
 unit placement and camera. The camera spins at its own steady rate, randomised each cycle and
@@ -117,8 +138,9 @@ why the script sets the value directly. If you would rather have it in the dropd
 | `DefconSaver.scr /p <hwnd>` | Preview pane (Windows calls this one) |
 | `DefconSaver.scr /g <dir> [w h] [camLat] [camLon]` | Dumps ten PNG stills across one scenario, with per-stage frame timings |
 | `DefconSaver.scr /x <file> [camLat] [camLon] [px py]` | Writes land-fill geometry diagnostics: which rings sweep the limb, and which ones cover a probe pixel |
-| `DefconSaver.scr /b <file> [w h frames]` | Steady-state frame timing with a per-stage breakdown. Software path only: `D2DTarget` needs a window, so it cannot be measured offscreen |
-| `DefconSaver.scr /m <file> [seconds]` | Ship movement statistics, for checking that units travel rather than fidget in place |
+| `DefconSaver.scr /b <file> [w h frames]` | Steady-state frame timing with a per-stage breakdown, off-screen, for whichever backend is in use |
+| `DefconSaver.scr /e <file>` | One explosion at twelve moments, side by side |
+| `DefconSaver.scr /m <file> [seconds]` | Ship movement statistics, for checking that units travel rather than fidget in place, and the pace of the exchange every fifteen seconds. Takes `DEFCON_SEED` |
 | `DefconSaver.scr /d <file>` | Reports which drawing backend this machine gets, and why |
 | `DefconSaver.scr /r <file>` | Every city's bloc, and a coarse map of which bloc owns what land |
 
@@ -140,6 +162,8 @@ Stored under `HKCU\Software\DefconSaver`.
   a bank of consoles rather than a mirror
 - **Draw with the GPU** — on by default; turn it off to force software rendering
 - **Population haze** — a mist over inhabited ground that thins as the people under it die
+- **Colour coastlines by bloc** — off by default, which draws them all in the original's pale
+  blue. Turn it on to have each coast in its owner's colour, as earlier versions did
 
 ![The settings dialog](screenshots/settings.png)
 
@@ -147,13 +171,14 @@ The readout, green throughout, with the scanlines on:
 
 ![The DEFCON readout in the top-left corner](screenshots/hud-readout.png)
 
+The lettering is the saver's own (`Lettering.cs`), so it does not depend on an installed font.
 Only the lit readiness cell is at full brightness; everything else in the interface sits one
 step down, so the eye goes to the DEFCON level first.
 
-The haze over the Americas at DEFCON 3, while the population is still intact. It burns off
+The haze from Europe to India at DEFCON 3, while the population is still intact. It burns off
 city by city as the warheads land:
 
-![Population haze over the Americas](screenshots/population-haze.png)
+![Population haze over Europe, the Middle East and India](screenshots/population-haze.png)
 
 ## Performance
 
@@ -161,21 +186,17 @@ Two backends draw the same scene. Direct2D is the default and puts it on the GPU
 software fallback, used when Direct2D will not start or when you turn the GPU off in settings.
 `DEFCON_BACKEND` forces either one.
 
-Measured on a 24-core i9-13900K with an RTX 5090, in a window, with the world frozen at
-DEFCON 1 so both backends draw an identical scene. Frame cap off, first second discarded:
+Measured with `/b` on a 24-core i9-13900K with an RTX 5090: the same busy DEFCON 1 scene, drawn
+off-screen with no frame cap and no display to wait for, 200 frames after 50 to warm up.
 
 | Resolution | GDI+ | Direct2D |
 |---|---|---|
-| 1280 x 720 | 15.98 ms (p95 17.3), 63 fps | 8.33 ms, 120 fps |
-| 1920 x 1080 | 29.28 ms (p95 31.5), 34 fps | 8.33 ms, 120 fps |
+| 1280 x 720 | 15.1 ms (p95 16.0), 66 fps | 11.5 ms (p95 12.9), 87 fps |
+| 1920 x 1080 | 23.0 ms (p95 24.9), 44 fps | 14.9 ms (p95 16.0), 67 fps |
 
-Read the Direct2D column carefully: 8.33 ms is exactly this display's 120 Hz refresh interval,
-and it is identical at both resolutions because the backend is waiting for the screen rather
-than for the GPU. Its real cost is somewhere below that, and this harness cannot separate the
-two. GDI+ is genuinely render-bound and roughly doubles from 720p to 1080p.
-
-On the software path the glow composite dominates, then the coastlines, then the graticule and
-the population haze. If frames are tight, turn the glow down first, then the grid.
+The Direct2D figures include copying each frame back into a bitmap, which a real window does not
+do. On the software path the light along the coasts costs most, then the coastlines, the
+population haze and the glow. If frames are tight, turn the glow down first, then the haze.
 
 Multiple monitors are drawn in parallel on the software path, one task each, so a second screen
 costs wall-clock time only if it is slower than the first rather than adding to it. Direct2D
@@ -196,6 +217,7 @@ One file per concern, with the two backends interchangeable behind one interface
 | `Scene.cs` | Everything drawn, in terms neither backend owns |
 | `IDrawTarget.cs` | The drawing operations `Scene` needs, and nothing else |
 | `GdiTarget.cs` / `D2DTarget.cs` | The software and GPU implementations of it |
+| `Lettering.cs` | The block capitals all on-screen text is drawn in |
 | `Palette.cs` | Faction and interface colours |
 | `SaverForm.cs` / `SaverHost.cs` | Windows, input handling, the frame loop |
 | `ConfigForm.cs` | The `/c` dialog |
@@ -203,7 +225,7 @@ One file per concern, with the two backends interchangeable behind one interface
 | `Program.cs` | Entry point, argument parsing and the diagnostic modes |
 | `Profile.cs` | Per-stage timings, on only for `/g` and `/b` |
 
-Seven details worth knowing if you change things:
+Eight details worth knowing if you change things:
 
 - **A carrier flies its own wing.** Six aircraft, launched from the deck rather than counted
   against the bloc's airbases, and recovered aboard when their endurance runs out so the deck
@@ -215,39 +237,45 @@ Seven details worth knowing if you change things:
   a carrier and its escorts, and one or two submarine packs, two to five hulls in each.
   Submarines get their own packs rather than riding with a carrier, because they can work under
   the ice and a carrier cannot follow them there. One ship leads and picks where the group is
-  going; the rest hold a station astern of it, at a bearing measured from the leader's heading
-  so the shape turns as a piece. A ship within `StationSlack` of its station stops steering
+  going; the rest hold stations around it in the original's pattern, one at the centre and four
+  about it. The bearings are compass bearings rather than measured from the leader's heading, so
+  a fleet that turns does not have to wheel round. A ship within `StationSlack` of its station stops steering
   altogether and matches the leader's course — steering at a point a fraction of a degree away
-  is precisely what used to make ships pirouette. Stations are 2.7 to 6 degrees out, because a
-  degree is about five pixels at 1080p and a ship icon is nearer fifteen: any closer and the
-  group draws as one smudge.
+  is precisely what used to make ships pirouette. Stations are 3.4 degrees out, because a degree
+  is about eight pixels at the centre of the globe at 1080p and a ship icon is nearer
+  twenty-five: any closer and the group draws as one smudge.
 - **The whole readout is one colour**, green: the DEFCON ladder, the clock and casualty
   total, the per-bloc tallies, the event log, the aftermath FINAL TALLY panel and the big
   centre banner. The only colour in the
   interface is the dimmed swatch at the end of each tally row, which is there as a key to the
   blocs on the globe. Everything used to be tinted by faction, and six colours of text in one
-  corner read as decoration rather than as an instrument. Right-aligned text is drawn with
-  `ParagraphAlignment.Near`, so it sits at the top of its row box rather than centred in it —
-  a swatch beside it has to be positioned against the glyphs' cap height, which is worth
-  measuring off a render rather than deriving. That banner is drawn twice: once
-  crisp, and once into the glow layer through its own font slot, because that layer is a
-  quarter of the size and a full-size font would land four times too large there.
+  corner read as decoration rather than as an instrument. The banner is drawn twice, once crisp
+  and once into the glow layer. The second one is laid out at full size and scaled down as a
+  whole, because rounding it afresh at a quarter of the size put its glow beside it.
 - **The glow**, on both backends, is the scene re-drawn into a quarter-size *transparent*
   buffer at half alpha and blended back up. Over a near-black background that reads as additive
-  bloom, and it avoids GDI+'s slow colour-matrix path. It is composited only over the box around
-  the globe. Because that layer is a quarter scale, a stroke thinner than four pixels lands
+  bloom, and it avoids GDI+'s slow colour-matrix path. It is done twice a frame: once under the
+  land, for the light along the shores, and once over it, for everything else. There used to be
+  one pass, under the land, and the land then covered most of the bloom of anything that
+  exploded on it. Because that layer is a quarter scale, a stroke thinner than four pixels lands
   under one pixel in it and disappears — `Scene.Stroke` is the floor that stops that, and the
   glow spread setting scales it.
-- **A detonation is white, and is built from stacked discs rather than one.** A single filled
-  circle ends at full white with ocean in the next pixel, which reads as a plate rather than a
-  light; the fireball is a bright centre over a wide faint skirt so it falls off over twenty-odd
-  pixels instead of one. The glow layer cannot supply that on its own, since it is composited
-  only over the box around the globe. A lens flare goes on in the glow layer only, where the
-  blur is what softens it; drawn on the sharp layer the same lines read as lines. Each arm is
-  segments whose alpha falls off with the square of the distance out, because a single line at
-  one alpha stops dead at its end and light does not. There is a long streak across and a short
-  faint vertical, and no diagonals: four even arms read as a drawn star rather than as an
-  optical artefact. `DEFCON_FLARE=0` turns it off for comparison.
+- **An explosion is mostly timing.** It reaches full size in about an eighth of a second,
+  overshoots by nearly a third and settles, under a flash five times its width that is gone in 0.4 s and
+  a shock ring that runs out fast and thins as it goes. It burns solid white for a second and
+  then fades over six more to a soft ghost, so a busy front has old ones and new ones on it
+  together. `/e` prints the sequence:
+
+  ![One explosion at twelve moments, from 0.02 to 6.8 seconds](screenshots/detonation.png)
+
+  A lens flare goes on in the glow layer only, where the blur is what softens it. There is a long
+  streak across and a short faint vertical, and no diagonals: four even arms read as a drawn star
+  rather than as an optical artefact. `DEFCON_FLARE=0` turns it off for comparison.
+- **The light along the coasts** is thirteen wide, very faint strokes of the coastline laid under
+  the land, so only the seaward half shows. Narrow seas are within reach of both their shores and
+  fill in, which is why the Mediterranean is the brightest water on the map. `Halo` strokes each
+  set as one shape, because drawn line by line the overlaps show. GDI+ and Skia, which draw on
+  the processor, do them in pairs at half the cost.
 - **That upscale is the one loop written out by hand.** `Graphics.DrawImage` will do it in a
   line, but its bilinear stretch costs about 7 ns per destination pixel on a single thread,
   which at 1440p was half the frame. `GdiTarget.CompositeGlow` does the same filtering across
@@ -286,7 +314,7 @@ python tools\make_land_bin.py ne_50m_land.geojson Assets\land.bin
   The boxes are an ordered list and the first one containing a point wins, which lets a narrow
   claim sit ahead of a broad one; that is how Anatolia, southern Spain, the Caucasus, Greenland
   and the Primorsky coast are kept out of the blocs whose wide boxes would otherwise reach over
-  them. The Middle East and Iran belong to Africa, as they do in the game. Run `/r` to see the
+  them. Run `/r` to see the
   whole assignment as a map before changing any of it.
 - The camera turns at a steady rate and does not follow the fighting. An earlier version aimed
   it at each launch and detonation, which at DEFCON 1 meant a new target several times a second
@@ -304,6 +332,7 @@ Useful when comparing backends or chasing a rendering difference; none are neede
 |---|---|
 | `DEFCON_BACKEND` | `gdi` or `d2d`, overriding the setting |
 | `DEFCON_SEED` | Fixes the scenario seed |
+| `DEFCON_STAMPS` | Comma-separated times in seconds for `/g` to take its stills at, instead of the usual ten |
 | `DEFCON_FREEZE_AT` | Winds the world to this many seconds and holds it there |
 | `DEFCON_FPSLOG` | Writes frame timings to this file on exit |
 | `DEFCON_UNCAP` | Ignores the frame cap |

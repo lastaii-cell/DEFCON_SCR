@@ -9,7 +9,7 @@ the window.
 > well and rendering the same deterministic frames the Windows build produces, which is how
 > the scanline raster and the general look were checked against it. The SDL window, the
 > texture upload and the event loop have all been run. What has *not* been tested is any of
-> it under a Wayland compositor, or with a font other than Consolas.
+> it as a native Wayland client.
 
 ## Running it
 
@@ -34,6 +34,10 @@ scanlines  = on      # the CRT raster
 bloom      = 2       # 0 off, 1 soft, 2 full
 speed      = 1       # simulation rate, 0.25 to 3
 ```
+
+Earlier builds ignored any line that still had its `# comment` on the end, which was all of
+them, so nothing you changed took effect. That is fixed. A file you edited then will start
+doing what it says; delete it to get the defaults back.
 
 Scanlines are **on** by default here although the Windows default is off, because they are a
 large part of how the thing is meant to look. Turn them off in the file if you disagree.
@@ -112,15 +116,13 @@ dotnet publish -c Release -r linux-x64 --self-contained true -o publish
 |---|---|---|
 | Drawing | Direct2D, GDI+ fallback | Skia |
 | Window | WinForms | SDL |
-| Settings | registry, `/c` dialog | defaults only, for now |
+| Settings | registry, `/c` dialog | `~/.config/defcon-saver/config` |
 | Blur | fake, by downscale and upscale | a real gaussian, which Skia has |
-| Font | Consolas | the first installed of a list of monospace families |
 
-Settings are the obvious gap: the Linux build runs on the defaults because the registry and
-the configuration dialog are both Windows-only. A config file is the intended fix.
+All of the drawing is done on the processor here. A 1920 x 1080 frame takes about 29 ms on an
+i9-13900K, so expect around 30 frames a second, and fewer on a larger screen. `--frames` prints
+the time per frame on your own machine. `bloom = 0` and `population = off` are the settings that
+save the most.
 
-The font matters more than it sounds. The readout is laid out from font metrics rather than
-fixed positions, so a substitute reflows rather than breaking — but it has to be monospaced
-or the tally columns stop lining up. `SkiaTarget.FindMono` asks for a list of families by
-name and takes the first that is installed; if the readout looks wrong, that list is the
-place to start.
+The lettering is drawn by the saver itself, so the readout looks the same whatever fonts are
+installed.
