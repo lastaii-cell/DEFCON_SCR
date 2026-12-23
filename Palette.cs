@@ -1,30 +1,46 @@
 namespace DefconSaver;
 
-/// <summary>The DEFCON look: near-black navy space, glowing blue landmasses, saturated bloc colours.</summary>
+/// <summary>
+/// The DEFCON look: an electric blue sea that brightens toward every shore, land that is
+/// almost black, one pale blue for all the coastlines, and saturated bloc colours for what is
+/// on them. Sea, land and shore were sampled from the original's own screenshots.
+/// </summary>
 public static class Palette
 {
     public static readonly Color SpaceOuter = Color.FromArgb(255, 0, 2, 8);
     public static readonly Color SpaceInner = Color.FromArgb(255, 3, 10, 26);
 
-    public static readonly Color OceanEdge = Color.FromArgb(255, 2, 7, 22);
-    public static readonly Color OceanCore = Color.FromArgb(255, 8, 26, 60);
+    public static readonly Color OceanEdge = Color.FromArgb(255, 0, 1, 46);
+    public static readonly Color OceanCore = Color.FromArgb(255, 1, 3, 100);
+
+    /// <summary>The light that gathers in the water along a coast.</summary>
+    public static readonly Color Shore = Color.FromArgb(255, 104, 108, 255);
 
     /// <summary>
-    /// Deep enough that the continents read as mass rather than as bright shapes, and the
-    /// coastlines stay the brightest thing on the globe. Override with DEFCON_LAND=r,g,b.
+    /// Nearly black, so that against the lit sea the continents read as holes in it. Override with DEFCON_LAND=r,g,b.
     /// </summary>
-    public static readonly Color Land = FromEnv("DEFCON_LAND", Color.FromArgb(255, 9, 19, 54));
+    public static readonly Color Land = FromEnv("DEFCON_LAND", Color.FromArgb(255, 14, 14, 36));
 
     public static readonly Color LandNeutral = Color.FromArgb(255, 16, 28, 62);
-    public static readonly Color Coast = Color.FromArgb(255, 132, 178, 255);
+    public static readonly Color Coast = Color.FromArgb(255, 146, 154, 255);
     public static readonly Color CoastNeutral = Color.FromArgb(255, 96, 128, 186);
 
     /// <summary>The haze over inhabited ground, thinning as the people in it die.</summary>
     public static readonly Color Mist = Color.FromArgb(255, 116, 168, 224);
 
-    public static readonly Color Grid = Color.FromArgb(255, 16, 46, 96);
-    public static readonly Color GridMajor = Color.FromArgb(255, 30, 74, 142);
-    public static readonly Color Limb = Color.FromArgb(255, 74, 132, 214);
+    public static readonly Color Grid = Color.FromArgb(120, 62, 84, 190);
+    public static readonly Color GridMajor = Color.FromArgb(170, 78, 104, 214);
+    public static readonly Color Limb = Color.FromArgb(255, 92, 112, 240);
+
+    /// <summary>Place names: one pale blue whoever owns the place, as on the original's map.</summary>
+    public static readonly Color Label = Color.FromArgb(255, 132, 156, 236);
+
+    /// <summary>The radiation trefoil, over a launch and over a city with warheads inbound.</summary>
+    public static readonly Color Hazard = Color.FromArgb(255, 255, 224, 48);
+    public static readonly Color Inbound = Color.FromArgb(255, 255, 72, 72);
+
+    /// <summary>What a fireball cools to: still white, with the warmth gone out of it.</summary>
+    public static readonly Color Ember = Color.FromArgb(255, 214, 218, 255);
 
     public static readonly Color Hud = Color.FromArgb(255, 150, 190, 240);
     public static readonly Color HudDim = Color.FromArgb(255, 80, 112, 160);

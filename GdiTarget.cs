@@ -252,6 +252,37 @@ public sealed class GdiTarget : IDrawTarget
         }
     }
 
+    public void Halo(PointF[] points, List<int> runs, (float Width, Color Colour)[] passes)
+    {
+        if (runs.Count == 0) return;
+        using var path = new GraphicsPath();
+        int offset = 0;
+        foreach (int run in runs)
+        {
+            path.StartFigure();
+            path.AddLines(points[offset..(offset + run)]);
+            offset += run;
+        }
+        // Round ends as well as corners: a line this wide that stops square leaves a hard edge
+        // standing in open water wherever a coast goes over the horizon.
+        _pen.StartCap = _pen.EndCap = LineCap.Round;
+        // Wide lines are GDI+'s slowest work by far, so it draws the passes in pairs: half as
+        // many, each twice as strong, at the width in between.
+        for (int i = 0; i < passes.Length; i += 2)
+        {
+            (float width, Color colour) = passes[i];
+            if (i + 1 < passes.Length)
+            {
+                width = (width + passes[i + 1].Width) * 0.5f;
+                colour = Color.FromArgb(Math.Min(255, colour.A + passes[i + 1].Colour.A), colour);
+            }
+            _pen.Color = colour;
+            _pen.Width = width;
+            _g.DrawPath(_pen, path);
+        }
+        _pen.StartCap = _pen.EndCap = LineCap.Flat;
+    }
+
     public void Polygon(PointF[] points, int count, Color colour)
     {
         if (count < 3) return;
@@ -288,10 +319,53 @@ public sealed class GdiTarget : IDrawTarget
         _g.FillEllipse(_brush, cx - rx, cy - ry, rx * 2f, ry * 2f);
     }
 
+    public void SoftDisc(float cx, float cy, float radius, Color colour, float hard)
+    {
+        if (radius < 0.3f || colour.A == 0) return;
+        if (radius < 1.2f) { FillEllipse(cx, cy, radius, radius, colour); return; }
+
+        using var path = new GraphicsPath();
+        path.AddEllipse(cx - radius, cy - radius, radius * 2f, radius * 2f);
+        using var brush = new PathGradientBrush(path) { CenterPoint = new PointF(cx, cy) };
+
+        // A path gradient runs from the edge inward, so the falloff goes on backwards.
+        int n = SoftFall.Length;
+        hard = Math.Clamp(hard, 0f, 0.95f);
+        var blend = new ColorBlend(n + 1);
+        for (int i = 0; i < n; i++)
+        {
+            blend.Positions[i] = (1f - hard) * i / (n - 1);
+            blend.Colors[i] = Color.FromArgb((int)(colour.A * SoftFall[n - 1 - i]), colour);
+        }
+        blend.Positions[n - 1] = Math.Min(1f - hard, 0.999f);
+        blend.Positions[n] = 1f;
+        blend.Colors[n] = colour;
+        brush.InterpolationColors = blend;
+        _g.FillPath(brush, path);
+    }
+
+    private static readonly float[] SoftFall = { 1f, 0.90f, 0.66f, 0.40f, 0.19f, 0.06f, 0f };
+
+    public void ClipDisc(float cx, float cy, float radius)
+    {
+        using var path = new GraphicsPath();
+        path.AddEllipse(cx - radius, cy - radius, radius * 2f, radius * 2f);
+        _g.SetClip(path);
+    }
+
+    public void Unclip() => _g.ResetClip();
+
     public void FillRect(RectangleF rect, Color colour)
     {
+        // Rectangles that sit exactly on pixels, which is how the lettering is built, must not
+        // be anti-aliased: GDI+ samples half a pixel out and would soften every edge.
         _brush.Color = colour;
+        SmoothingMode saved = _g.SmoothingMode;
+        bool exact = rect.X == MathF.Floor(rect.X) && rect.Y == MathF.Floor(rect.Y)
+                  && rect.Width == MathF.Floor(rect.Width) && rect.Height == MathF.Floor(rect.Height);
+        if (exact && saved != SmoothingMode.None) _g.SmoothingMode = SmoothingMode.None;
         _g.FillRectangle(_brush, rect);
+        if (_g.SmoothingMode != saved) _g.SmoothingMode = saved;
     }
 
     public void DrawRect(RectangleF rect, Color colour, float width)

@@ -32,6 +32,7 @@ public static class Territories
     private static readonly float[][] Claims =
     {
         new[] { (float)NorthAmerica,   7f,   85f, -172f,  -50f },
+        new[] { (float)NorthAmerica,  50f,   56f, -180f, -172f },     // the outer Aleutians
 
         // Greenland, which the box above reaches only as far as -50E. The rest of it belonged
         // to no bloc and its coastline came out in the neutral colour - a conspicuous thing to
@@ -55,10 +56,27 @@ public static class Territories
         new[] { (float)Europe,        36f, 42.5f,   25f,   36f },
         new[] { (float)Europe,      36.8f, 42.5f,   36f,   44f },
 
-        // The Caucasus and the Caspian shore. Nothing reached this before: Russia began at
-        // 45N, Europe ended at 45E and Asia began at 55E, leaving the ground between them
-        // in no bloc at all and its coastline drawn in the neutral colour.
-        new[] { (float)Russia,      38.5f,   45f,   44f,   56f },
+        // The Middle East is part of Asia in the game: Sinai is the line, then the Red Sea,
+        // taken in steps down its length.
+        new[] { (float)Asia,        29.4f,   37f,  34.3f,   63f },
+        new[] { (float)Asia,          25f, 29.5f,  35.2f,   63f },
+        new[] { (float)Asia,          20f,   25f,  37.8f,   63f },
+        new[] { (float)Asia,        15.5f,   20f,  40.2f,   63f },
+        new[] { (float)Asia,        12.5f, 15.5f,  42.9f,   63f },
+        new[] { (float)Asia,        36.5f, 38.5f,    44f,   63f },
+
+        // Belarus, Ukraine and the Baltic republics are Europe's.
+        new[] { (float)Europe,        44f, 52.2f,   22f, 38.4f },
+        new[] { (float)Europe,      52.2f, 56.1f,   22f, 31.4f },
+        new[] { (float)Europe,      56.1f, 59.6f,   21f, 27.6f },
+
+        // The Caucasus and the Caspian shore, which no broad box reaches.
+        new[] { (float)Russia,      38.5f,   45f,   44f,   55f },
+
+        // Central Asia, Mongolia and Manchuria, south of the line the Soviet border took.
+        new[] { (float)Asia,        38.5f,   51f,   55f,   86f },
+        new[] { (float)Asia,          38f,   50f,   86f,  120f },
+        new[] { (float)Asia,          42f,   49f,  120f,  130f },
 
         // The Primorsky coast, which sits below the 45N line the rest of Russia starts at.
         // Stops at 139E so Hokkaido, whose west coast is 139.4E, stays in Asia.
@@ -68,10 +86,10 @@ public static class Territories
         new[] { (float)Russia,        60f,   78f, -180f, -168f },
 
         new[] { (float)Africa,       -36f, 37.2f,  -20f,   30f },
-        new[] { (float)Africa,       -36f, 38.5f,   30f,   63f },
+        new[] { (float)Africa,       -36f, 31.8f,   30f,   52f },
 
         new[] { (float)Europe,        34f,   72f,  -25f,   45f },
-        new[] { (float)Asia,         -48f,   45f,   55f,  180f },
+        new[] { (float)Asia,         -48f,   45f,   52f,  180f },
     };
 
     /// <summary>The territory containing a point, or -1 for no-man's-land (oceans, Antarctica).</summary>

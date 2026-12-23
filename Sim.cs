@@ -45,7 +45,8 @@ public sealed class Unit
     public float Stuck;          // seconds spent unable to move
 
     // Ships only. A member holds station at a bearing and range measured from its leader,
-    // both relative to the leader's heading, so the shape turns with the formation.
+    // so the group keeps its shape. The bearing is a compass one: ships are drawn side-on and
+    // upright, and a pattern that swung round with the leader would slide them over each other.
     public Fleet Fleet;
     public float StationBearing;
     public float StationRange;
@@ -66,6 +67,22 @@ public sealed class Unit
 
     /// <summary>Seconds before a platform may put up another interceptor.</summary>
     public float Guard;
+
+    /// <summary>
+    /// Silos only. A silo defends the sky until it is switched over, and from then on it does
+    /// nothing but launch: it cannot do both, so opening fire costs a bloc its own cover.
+    /// </summary>
+    public bool Launching;
+    public float SwitchIn = float.MaxValue;     // seconds until it goes over to launching
+
+    /// <summary>Whether this launcher has given itself away yet.</summary>
+    public bool Revealed;
+
+    /// <summary>Submarines only: seconds left on the surface after a launch.</summary>
+    public float Surfaced;
+
+    /// <summary>Which way a ship's silhouette faces. Held through a turn, so it cannot flicker.</summary>
+    public bool FaceEast = true;
 
     /// <summary>The deck or field an aircraft flew from; null for anything else.</summary>
     public Unit Home;
@@ -149,8 +166,10 @@ public sealed class Missile
 
 public sealed class Blast
 {
+    /// <summary>Reach of a full warhead, in degrees; everything else is sized against it.</summary>
+    public const float Warhead = 5.2f;
+
     public float Px, Py, Pz;                 // centre
-    public float Ux, Uy, Uz, Vx, Vy, Vz;     // orthonormal basis for the ring
     public float T, Duration;
     public float MaxRad;                     // radians
     public float Alt = 1f;                   // 1 at the surface, higher for a kill in orbit
@@ -181,6 +200,16 @@ public sealed class Ticker
     public float Age;
 }
 
+/// <summary>Something said on the map itself, at the place it happened.</summary>
+public sealed class Callout
+{
+    public float Px, Py, Pz;
+    public string Text;          // null for a bare launch marker
+    public float Age, Life;
+    public float Weight;         // how much it matters, for deciding which of two to keep
+    public bool Launch;
+}
+
 public sealed class World
 {
     public const int Factions = Territories.Count;
@@ -193,6 +222,7 @@ public sealed class World
     public readonly List<Tracer> Tracers = new();
     public readonly List<Laser> Lasers = new();
     public readonly List<Ticker> Log = new();
+    public readonly List<Callout> Callouts = new();
 
     public readonly int[] Team = new int[Factions];
     public readonly float[] Kills = new float[Factions];
@@ -201,6 +231,9 @@ public sealed class World
 
     // Running totals for the orbital campaign, handy in the HUD and in diagnostics.
     public int PlatformsRevealed, LasersFired, AsatsLaunched, PlatformsLost, GuardsLaunched, AsatsStopped;
+
+    // The exchange itself, for judging whether a change to the rules has altered its pace.
+    public int NukesLaunched, NukesStopped, NukesLanded;
 
     public int Defcon = 5;
     public bool Aftermath;
@@ -236,11 +269,13 @@ public sealed class World
     public void Reset()
     {
         Units.Clear(); Missiles.Clear(); Blasts.Clear(); Tracers.Clear(); Lasers.Clear(); Log.Clear();
+        Callouts.Clear();
         Array.Clear(Kills); Array.Clear(Losses);
         Cities = CityData.Build();
 
         PlatformsRevealed = LasersFired = AsatsLaunched = PlatformsLost = 0;
         GuardsLaunched = AsatsStopped = 0;
+        NukesLaunched = NukesStopped = NukesLanded = 0;
         Defcon = 5;
         Aftermath = false;
         PhaseTime = PhaseSeconds[5];
@@ -291,19 +326,20 @@ public sealed class World
     {
         float stagger = 0f;
 
+        // The original's loadout: six silos of ten missiles, seven radars, four airbases.
+        for (int i = 0; i < 6; i++)
+        {
+            BaseSite(f, out float la, out float lo, apart: 4f);
+            Add(UnitKind.Silo, f, la, lo, stagger += 0.09f, ammo: SiloMissiles);
+        }
         for (int i = 0; i < 7; i++)
         {
-            BaseSite(f, out float la, out float lo);
-            Add(UnitKind.Silo, f, la, lo, stagger += 0.09f, ammo: 8 + Rng.Next(5));
+            BaseSite(f, out float la, out float lo, apart: 4f);
+            Add(UnitKind.Radar, f, la, lo, stagger += 0.09f);
         }
         for (int i = 0; i < 4; i++)
         {
-            BaseSite(f, out float la, out float lo);
-            Add(UnitKind.Radar, f, la, lo, stagger += 0.09f);
-        }
-        for (int i = 0; i < 3; i++)
-        {
-            BaseSite(f, out float la, out float lo);
+            BaseSite(f, out float la, out float lo, apart: 4f);
             Add(UnitKind.Airbase, f, la, lo, stagger += 0.09f, ammo: 6);
         }
 
@@ -341,6 +377,13 @@ public sealed class World
         return false;
     }
 
+    private bool BaseWithin(float lat, float lon, float withinDeg)
+    {
+        foreach (Unit u in Units)
+            if (u.IsBase && Geo.ShortDist(u.Lat, u.Lon, lat, lon) < withinDeg) return true;
+        return false;
+    }
+
     private bool Crowded(float lat, float lon, float withinDeg)
     {
         foreach (Unit u in Units)
@@ -349,9 +392,8 @@ public sealed class World
     }
 
     /// <summary>
-    /// Builds one group around an anchor. The first ship leads and the rest are given a
-    /// station astern of it, alternating quarters so a fleet under way reads as two short
-    /// columns rather than a huddle.
+    /// Builds one group around an anchor: the leader in the middle and up to four more at the
+    /// corners around it, the pattern the original draws its fleets up in.
     /// </summary>
     private void Squadron(int f, float lat, float lon, int size, ref float stagger, bool submarines)
     {
@@ -360,10 +402,10 @@ public sealed class World
 
         for (int j = 0; j < size; j++)
         {
-            float bearing = j == 0 ? 0f : 180f + (j % 2 == 0 ? -30f : 30f);
-            float range = j == 0 ? 0f : 1.6f + 1.1f * j;
+            float bearing = j == 0 ? 0f : j switch { 1 => 240f, 2 => 60f, 3 => 300f, _ => 120f };
+            float range = j == 0 ? 0f : 3.4f;
 
-            Geo.Move(lat, lon, course + bearing, range, out float sla, out float slo);
+            Geo.Move(lat, lon, bearing, range, out float sla, out float slo);
             if (Geo.IsLand(sla, slo)) { sla = lat; slo = lon; }
 
             UnitKind k = submarines ? UnitKind.Sub
@@ -382,15 +424,19 @@ public sealed class World
     }
 
     /// <summary>Launchers sit near the people they are defending, not scattered over tundra.</summary>
-    private bool BaseSite(int f, out float lat, out float lon)
+    private bool BaseSite(int f, out float lat, out float lon, float apart)
     {
-        for (int i = 0; i < 80; i++)
+        for (int i = 0; i < 160; i++)
         {
             City c = Cities[Rng.Next(Cities.Length)];
             if (c.Territory != f) continue;
             Geo.Move(c.Lat, c.Lon, Rng.Next(360), 1.5f + (float)Rng.NextDouble() * 7f,
                      out lat, out lon);
-            if (Geo.IsLand(lat, lon) && Territories.At(lat, lon) == f) return true;
+            if (!Geo.IsLand(lat, lon) || Territories.At(lat, lon) != f) continue;
+
+            // Kept off each other while there is room, so two icons are not drawn as one.
+            if (i < 120 && BaseWithin(lat, lon, apart)) continue;
+            return true;
         }
         return Territories.RandomLand(f, Rng, out lat, out lon);
     }
@@ -491,13 +537,19 @@ public sealed class World
 
         foreach (City c in Cities) if (c.Flash > 0f) c.Flash = Math.Max(0f, c.Flash - dt * 1.1f);
         foreach (Ticker t in Log) t.Age += dt;
+        foreach (Callout c in Callouts) c.Age += dt;
+        Callouts.RemoveAll(c => c.Age >= c.Life);
         while (Log.Count > 7) Log.RemoveAt(0);
 
         Missiles.RemoveAll(m => !m.Alive);
         Blasts.RemoveAll(b => !b.Alive);
         Units.RemoveAll(u => !u.Alive);
 
-        if (Defcon <= 2 && !Aftermath) Combat(dt);
+        foreach (City c in Cities) c.Inbound = 0;
+        foreach (Missile m in Missiles) if (m.TargetCity != null) m.TargetCity.Inbound++;
+
+        // Conventional war opens at DEFCON 3; only the nuclear weapons wait for 1.
+        if (Defcon <= 3 && !Aftermath) Combat(dt);
         UpdateCamera(dt);
     }
 
@@ -514,11 +566,12 @@ public sealed class World
             PhaseTime = PhaseSeconds[Defcon];
             switch (Defcon)
             {
-                case 4: Say("DEFCON 4 - FLEETS UNDER WAY"); break;
-                case 3: Say("DEFCON 3 - AIR PATROLS LAUNCHED"); break;
-                case 2: Say("DEFCON 2 - WEAPONS FREE"); break;
+                case 4: Say("DEFCON 4 - RADAR ACTIVE, FLEETS UNDER WAY"); break;
+                case 3: Say("DEFCON 3 - CONVENTIONAL WAR"); break;
+                case 2: Say("DEFCON 2 - NUCLEAR FORCES STANDING BY"); break;
                 case 1:
                     Say("DEFCON 1 - NUCLEAR RELEASE AUTHORISED");
+                    OrderSilos();
                     RevealOrbitals();
                     break;
             }
@@ -538,6 +591,7 @@ public sealed class World
         if (u.Cooldown > 0f) u.Cooldown -= dt;
 
         if (u.Guard > 0f) u.Guard -= dt;
+        if (u.Surfaced > 0f) u.Surfaced -= dt;
 
         if (u.IsAir)
         {
@@ -554,7 +608,57 @@ public sealed class World
         if (u.IsOrbital) { OrbitalUpdate(u, dt); return; }
         if (u.IsShip || u.IsAir) Steer(u, dt);
         if ((u.Kind == UnitKind.Airbase || u.Kind == UnitKind.Carrier) && Defcon <= 3) Scramble(u, dt);
-        if (Defcon == 1 && !Aftermath) NuclearRelease(u);
+        if (Defcon != 1 || Aftermath) return;
+
+        if (u.Kind == UnitKind.Silo)
+        {
+            if (!u.Launching && (u.SwitchIn -= dt) <= 0f && u.Ammo > 0)
+            {
+                u.Launching = true;
+                u.Cooldown = 0.5f;
+            }
+            else if (u.Launching && u.Ammo <= 0)
+            {
+                // Empty tubes: back to defending the sky, for what it is worth by then.
+                u.Launching = false;
+                u.SwitchIn = float.MaxValue;
+            }
+
+            if (!u.Launching) { SkyWatch(u, dt); return; }
+        }
+        NuclearRelease(u);
+    }
+
+    /// <summary>
+    /// Decides when each silo stops defending and starts launching. Some open up at once and
+    /// the rest are held back in turn, so an exchange comes in waves and a bloc always has
+    /// some of its sky covered until late on.
+    /// </summary>
+    private void OrderSilos()
+    {
+        for (int f = 0; f < Factions; f++)
+        {
+            int n = 0;
+            float first = 1f + (float)Rng.NextDouble() * 9f;
+            foreach (Unit u in Units)
+            {
+                if (u.Kind != UnitKind.Silo || u.Faction != f) continue;
+                u.SwitchIn = first + n * SiloWave + (float)Rng.NextDouble() * 6f;
+                n++;
+            }
+        }
+    }
+
+    /// <summary>A silo on watch will take a shot at a weapons platform passing overhead.</summary>
+    private void SkyWatch(Unit u, float dt)
+    {
+        if (Defcon == 1 && PhaseSeconds[1] - PhaseTime < AsatTracking) return;
+        if (u.Cooldown > 0f || u.Ammo <= 0 || Rng.NextDouble() > dt * AsatRate) return;
+        Unit platform = PickEnemyPlatform(u);
+        if (platform == null) return;
+        u.Ammo--;
+        u.Cooldown = 9f + (float)Rng.NextDouble() * 9f;
+        LaunchAsat(u, platform);
     }
 
     private static void OrbitalMove(Unit u, float dt)
@@ -686,8 +790,33 @@ public sealed class World
         LasersFired++;
 
         float killed = Detonate(c.Lat, c.Lon, u.Faction, c, announce: false, yield: 0.5f);
-        Say($"ORBITAL {(again ? "RESTRIKE" : "STRIKE")} - {c.Name} - {killed:0.0}M DEAD");
+        Say($"ORBITAL {(again ? "RESTRIKE" : "STRIKE")} ON {c.Name}, {killed:0.0}M DEAD");
     }
+
+    /// <summary>What a silo holds.</summary>
+    private const int SiloMissiles = 10;
+
+    /// <summary>Seconds between one silo of a bloc opening fire and the next.</summary>
+    private const float SiloWave = 19f;
+
+    /// <summary>Shortest gap between launches from one silo; the longest is twice this.</summary>
+    private const float SiloReload = 2.2f;
+
+    /// <summary>Chance per second that a silo on watch fires at a platform in reach.</summary>
+    private const float AsatRate = 0.15f;
+
+    /// <summary>
+    /// Seconds after the platforms unmask before anything can be fired at them. Without it every
+    /// silo opens up at once and the platforms are gone before they have done much shooting.
+    /// </summary>
+    private const float AsatTracking = 18f;
+
+    /// <summary>
+    /// Chance an interceptor kills the warhead it reaches. At a certainty, silos that spend
+    /// their time defending instead of launching stopped three warheads in four and the war
+    /// fizzled; enough fired together has to get through.
+    /// </summary>
+    private const double InterceptHit = 0.42;
 
     /// <summary>How near its station counts as on it. Below this the ship stops steering.</summary>
     private const float StationSlack = 0.6f;
@@ -706,8 +835,8 @@ public sealed class World
     private const double OrbitalGuardHit = 0.55;
 
     /// <summary>
-    /// Where a follower should be: off its leader, at the bearing and range it was given,
-    /// rotated with the leader's course. Returns false for a leader, a lone ship, or a group
+    /// Where a follower should be: off its leader, at the bearing and range it was given.
+    /// Returns false for a leader, a lone ship, or a group
     /// with nothing left afloat. Falls back to the mirrored quarter and then to the leader's
     /// own position when the station itself is over land or above the ice.
     /// </summary>
@@ -722,7 +851,7 @@ public sealed class World
         for (int attempt = 0; attempt < 2; attempt++)
         {
             float bearing = attempt == 0 ? u.StationBearing : 360f - u.StationBearing;
-            Geo.Move(lead.Lat, lead.Lon, lead.Heading + bearing, u.StationRange,
+            Geo.Move(lead.Lat, lead.Lon, bearing, u.StationRange,
                      out lat, out lon);
             if (!Geo.IsLand(lat, lon) && !Barred(u, lat, lon)) return true;
         }
@@ -796,6 +925,11 @@ public sealed class World
 
         u.Stuck = 0f;
         u.SetPos(la, lo);
+
+        // Only a clear turn east or west swings the silhouette round.
+        float east = MathF.Sin(u.Heading * (float)Geo.D2R);
+        if (east > 0.25f) u.FaceEast = true;
+        else if (east < -0.25f) u.FaceEast = false;
     }
 
     /// <summary>
@@ -919,19 +1053,6 @@ public sealed class World
         if (u.Cooldown > 0f || u.Ammo <= 0) return;
         if (Missiles.Count >= MaxMissiles) return;
 
-        // Silos will spend a round on a platform overhead rather than a city.
-        if (u.Kind == UnitKind.Silo && Rng.Next(100) < 16)
-        {
-            Unit platform = PickEnemyPlatform(u);
-            if (platform != null)
-            {
-                u.Ammo--;
-                u.Cooldown = 9f + (float)Rng.NextDouble() * 9f;
-                LaunchAsat(u, platform);
-                return;
-            }
-        }
-
         float reach = u.Kind switch
         {
             UnitKind.Silo => 125f,
@@ -960,15 +1081,38 @@ public sealed class World
         u.Ammo--;
         u.Cooldown = u.Kind switch
         {
-            UnitKind.Silo => 7f + (float)Rng.NextDouble() * 13f,
+            UnitKind.Silo => SiloReload + (float)Rng.NextDouble() * SiloReload,
             UnitKind.Sub => 11f + (float)Rng.NextDouble() * 16f,
             _ => 18f,
         };
 
         LaunchNuke(u.Faction, u.Lat, u.Lon, tLat, tLon, city);
+        if (u.Kind == UnitKind.Sub) u.Surfaced = 5f;
 
-        if (Rng.Next(5) == 0)
-            Say($"LAUNCH DETECTED - {Territories.ShortNames[u.Faction]}");
+        // A launch gives the launcher away, and that is said once, where it happened.
+        if (u.Revealed || u.Kind == UnitKind.Bomber) return;
+        u.Revealed = true;
+        Mark("LAUNCH DETECTED", u.Lat, u.Lon, 4.5f, 0f, launch: true);
+        Say($"LAUNCH DETECTED - {Territories.ShortNames[u.Faction]}");
+    }
+
+    /// <summary>
+    /// Puts a message on the map. Two that would sit on top of each other are not both shown:
+    /// the weightier one keeps the space, and a launch falls back to its marker alone.
+    /// </summary>
+    private void Mark(string text, float lat, float lon, float life, float weight, bool launch = false)
+    {
+        Geo.ToVec(lat, lon, out float x, out float y, out float z);
+        const float near = 0.956f;       // cosine of 17 degrees
+        foreach (Callout c in Callouts)
+        {
+            if (c.Text == null || c.Px * x + c.Py * y + c.Pz * z < near) continue;
+            if (launch || (!c.Launch && c.Weight >= weight)) { text = null; break; }
+            c.Text = null;
+        }
+        if (text == null && !launch) return;
+        Callouts.RemoveAll(c => c.Text == null && !c.Launch);
+        Callouts.Add(new Callout { Px = x, Py = y, Pz = z, Text = text, Life = life, Weight = weight, Launch = launch });
     }
 
     private void LaunchNuke(int faction, float sLat, float sLon, float tLat, float tLon, City city)
@@ -988,6 +1132,7 @@ public sealed class World
         m.SinOmega = MathF.Sin(m.Omega);
         m.Px = m.Ax; m.Py = m.Ay; m.Pz = m.Az;
         Missiles.Add(m);
+        NukesLaunched++;
     }
 
     /// <summary>A hostile platform high enough above the silo's horizon to be shot at.</summary>
@@ -1044,18 +1189,18 @@ public sealed class World
                 bool asat = m.Prey.TargetPlatform != null;
                 m.Alive = false;
 
-                if (asat && Rng.NextDouble() > OrbitalGuardHit)
+                if (Rng.NextDouble() > (asat ? OrbitalGuardHit : InterceptHit))
                 {
-                    // A miss. The shot keeps climbing and the platform has to spend another
-                    // round on it, which is what stops five interceptors being a force field.
+                    // A miss. The target flies on and somebody has to spend another round on
+                    // it, which is what stops a few interceptors being a force field.
                     m.Prey.Hunted = false;
-                    AddBlast(plat, plon, 0.7f, 0.5f, m.Faction, m.Prey.Alt);
+                    AddBlast(plat, plon, 0.7f, 0.9f, m.Faction, m.Prey.Alt);
                     return;
                 }
 
                 m.Prey.Alive = false;
-                if (asat) AsatsStopped++;
-                AddBlast(plat, plon, 1.1f, 0.7f, m.Faction, m.Prey.Alt);
+                if (asat) AsatsStopped++; else NukesStopped++;
+                AddBlast(plat, plon, 1.1f, 1.5f, m.Faction, m.Prey.Alt);
                 return;
             }
             float step = Math.Min(m.Speed * dt, d);
@@ -1071,6 +1216,7 @@ public sealed class World
             {
                 m.Alive = false;
                 Geo.ToLatLon(m.Bx, m.By, m.Bz, out float lat, out float lon);
+                NukesLanded++;
                 Detonate(lat, lon, m.Faction, m.TargetCity);
                 return;
             }
@@ -1104,7 +1250,7 @@ public sealed class World
             m.Alive = false;
             t.Alive = false;
             PlatformsLost++;
-            AddBlast(t.Lat, t.Lon, 2.2f, 1.6f, m.Faction, t.Alt);
+            AddBlast(t.Lat, t.Lon, 2.6f, 3.2f, m.Faction, t.Alt);
             Say($"{Territories.ShortNames[t.Faction]} PLATFORM DESTROYED");
             return;
         }
@@ -1139,9 +1285,12 @@ public sealed class World
                            float yield = 1f)
     {
         float spread = MathF.Sqrt(yield);
-        AddBlast(lat, lon, 5.2f * spread, 3.6f * spread, faction);
+        AddBlast(lat, lon, Blast.Warhead * spread, 7.5f * spread, faction);
 
-        float killed = 0f;
+        // The message names one city, so it gives that city's dead and not the whole area's: a
+        // strike on Paris reaches London, and used to be announced as more than live in Paris.
+        float killed = 0f, worst = 0f;
+        City named = aimed;
         foreach (City c in Cities)
         {
             if (c.Dead) continue;
@@ -1153,6 +1302,7 @@ public sealed class World
             c.Flash = 1f;
             c.Hits++;
             killed += loss;
+            if (c == aimed || (aimed == null && loss > worst)) { worst = loss; named = c; }
             if (c.Territory >= 0) Losses[c.Territory] += loss;
         }
         Kills[faction] += killed;
@@ -1160,13 +1310,27 @@ public sealed class World
         foreach (Unit u in Units)
         {
             if (!u.Alive || u.IsAir || u.IsOrbital) continue;
-            if (Geo.Dist(lat, lon, u.Lat, u.Lon) < 2.6f * spread) u.Alive = false;
+            if (Geo.Dist(lat, lon, u.Lat, u.Lon) >= 2.6f * spread) continue;
+
+            // Silos are hardened and airbases sprawl: a silo takes three warheads and an
+            // airbase two, each losing half of what it holds to every one that lands.
+            float toughness = u.Kind switch { UnitKind.Silo => 3f, UnitKind.Airbase => 2f, _ => 1f };
+            u.Hp -= yield / toughness;
+            u.Ammo /= 2;
+            if (toughness == 1f || u.Hp < 0.02f) u.Alive = false;
         }
 
-        if (announce && aimed != null && killed > 0.4f)
-            Say($"{aimed.Name} HIT - {killed:0.0}M DEAD");
-        return killed;
+        if (named != null && worst > 0.2f)
+        {
+            string text = $"{named.Name} HIT, {worst:0.0}M DEAD";
+            Mark(text, named.Lat, named.Lon, 3.6f, worst);
+            if (announce) Say(text);
+        }
+        return worst;
     }
+
+    /// <summary>Sets one off with nothing around it, for looking at the effect on its own.</summary>
+    public void Demonstrate(float lat, float lon) => AddBlast(lat, lon, Blast.Warhead, 7.5f, 0);
 
     private void AddBlast(float lat, float lon, float maxRadDeg, float duration, int faction,
                           float alt = 1f)
@@ -1179,18 +1343,6 @@ public sealed class World
             Alt = alt,
         };
         Geo.ToVec(lat, lon, out b.Px, out b.Py, out b.Pz);
-
-        // An orthonormal basis in the tangent plane, for drawing the shock ring.
-        float ax = Math.Abs(b.Pz) < 0.9f ? 0f : 1f;
-        float ay = 0f, az = Math.Abs(b.Pz) < 0.9f ? 1f : 0f;
-        b.Ux = ay * b.Pz - az * b.Py;
-        b.Uy = az * b.Px - ax * b.Pz;
-        b.Uz = ax * b.Py - ay * b.Px;
-        float ul = MathF.Sqrt(b.Ux * b.Ux + b.Uy * b.Uy + b.Uz * b.Uz);
-        b.Ux /= ul; b.Uy /= ul; b.Uz /= ul;
-        b.Vx = b.Py * b.Uz - b.Pz * b.Uy;
-        b.Vy = b.Pz * b.Ux - b.Px * b.Uz;
-        b.Vz = b.Px * b.Uy - b.Py * b.Ux;
 
         Blasts.Add(b);
     }
@@ -1209,16 +1361,17 @@ public sealed class World
         for (int i = 0; i < Units.Count; i++)
         {
             Unit a = Units[i];
-            if (!a.Alive || a.IsBase || a.IsOrbital || a.Cooldown > 0f) continue;
+            bool flak = a.Kind == UnitKind.Silo && !a.Launching;
+            if (!a.Alive || (a.IsBase && !flak) || a.IsOrbital || a.Cooldown > 0f) continue;
 
-            float range = a.IsAir ? 7f : 6.5f;
+            float range = flak ? 9f : a.IsAir ? 7f : 6.5f;
             Unit best = null;
             float bestD = range;
             for (int j = 0; j < Units.Count; j++)
             {
                 Unit b = Units[j];
                 if (!b.Alive || b.IsBase || b.IsOrbital || !Hostile(a.Faction, b.Faction)) continue;
-                if (a.Kind == UnitKind.Fighter && !a.IsNaval
+                if ((flak || (a.Kind == UnitKind.Fighter && !a.IsNaval))
                     && b.Kind != UnitKind.Bomber && b.Kind != UnitKind.Fighter) continue;
                 float d = Geo.Dist(a.Lat, a.Lon, b.Lat, b.Lon);
                 if (d < bestD) { bestD = d; best = b; }
@@ -1236,7 +1389,7 @@ public sealed class World
             if (best.Hp <= 0f)
             {
                 best.Alive = false;
-                AddBlast(best.Lat, best.Lon, 1.0f, 0.8f, a.Faction);
+                AddBlast(best.Lat, best.Lon, 1.0f, 1.6f, a.Faction);
                 if (best.Kind == UnitKind.Carrier)
                     Say($"{Territories.ShortNames[best.Faction]} CARRIER LOST");
             }
@@ -1248,6 +1401,7 @@ public sealed class World
         {
             Unit d = Units[i];
             if (!d.Alive || d.IsOrbital) continue;
+            if (d.Kind == UnitKind.Silo && d.Launching) continue;
             if (!d.IsNaval && d.Kind != UnitKind.Silo
                 && d.Kind != UnitKind.Battleship && d.Kind != UnitKind.Carrier) continue;
             if (d.Cooldown > 0f || Rng.NextDouble() > dt * 0.9) continue;

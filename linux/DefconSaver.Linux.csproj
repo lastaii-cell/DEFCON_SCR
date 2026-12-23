@@ -23,6 +23,7 @@
   <ItemGroup>
     <Compile Include="../Sim.cs"         Link="shared/Sim.cs" />
     <Compile Include="../Scene.cs"       Link="shared/Scene.cs" />
+    <Compile Include="../Lettering.cs" Link="shared/Lettering.cs" />
     <Compile Include="../Geo.cs"         Link="shared/Geo.cs" />
     <Compile Include="../LandFill.cs"    Link="shared/LandFill.cs" />
     <Compile Include="../Cities.cs"      Link="shared/Cities.cs" />

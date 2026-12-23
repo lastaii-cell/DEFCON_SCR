@@ -9,6 +9,7 @@ public sealed class City
     public int Territory;
     public float Flash;           // 0..1, decays after a hit
     public int Hits;
+    public int Inbound;           // warheads on their way here
 
     public float Px, Py, Pz;      // unit-sphere position
 
@@ -91,24 +92,25 @@ public static class CityData
         "ANKARA", 39.93f, 32.86f, 5.7f,
         "REYKJAVIK", 64.15f, -21.94f, 0.2f,
 
-        // --- Russia --------------------------------------------------------
+        // --- Russia and its neighbours ----------------------------------------
+        // The names on the original's map, which is drawn as the 1980s would have had it.
         "MOSCOW", 55.76f, 37.62f, 12.6f,
-        "ST PETERSBURG", 59.93f, 30.34f, 5.4f,
-        "KYIV", 50.45f, 30.52f, 3.0f,
+        "LENINGRAD", 59.93f, 30.34f, 5.4f,
+        "KIEV", 50.45f, 30.52f, 3.0f,
         "NOVOSIBIRSK", 55.03f, 82.92f, 1.6f,
-        "YEKATERINBURG", 56.84f, 60.65f, 1.5f,
+        "SVERDLOVSK", 56.84f, 60.65f, 1.5f,
         "MINSK", 53.90f, 27.57f, 2.0f,
-        "NIZHNY NOVGOROD", 56.33f, 44.00f, 1.2f,
+        "GORKY", 56.33f, 44.00f, 1.2f,
         "KAZAN", 55.80f, 49.11f, 1.3f,
-        "SAMARA", 53.20f, 50.15f, 1.2f,
+        "KUIBYSHEV", 53.20f, 50.15f, 1.2f,
         "OMSK", 54.99f, 73.37f, 1.2f,
         "CHELYABINSK", 55.16f, 61.40f, 1.2f,
         "PERM", 58.01f, 56.25f, 1.0f,
         "UFA", 54.74f, 55.97f, 1.1f,
         "KRASNOYARSK", 56.01f, 92.87f, 1.1f,
         "IRKUTSK", 52.29f, 104.30f, 0.6f,
-        "KHARKIV", 49.99f, 36.23f, 1.4f,
-        "ODESA", 46.48f, 30.73f, 1.0f,
+        "KHARKOV", 49.99f, 36.23f, 1.4f,
+        "ODESSA", 46.48f, 30.73f, 1.0f,
         "MURMANSK", 68.97f, 33.08f, 0.3f,
         "YAKUTSK", 62.03f, 129.73f, 0.3f,
 

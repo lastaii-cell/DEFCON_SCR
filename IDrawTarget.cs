@@ -66,6 +66,14 @@ public interface IDrawTarget : IDisposable
 
     void Polyline(PointF[] points, int count, Color colour, float width);
 
+    /// <summary>
+    /// Strokes the same set of open lines several times over, each at its own width and colour.
+    /// Within one pass the lines count as a single shape, so where they cross or crowd together
+    /// nothing is painted twice.
+    /// </summary>
+    /// <param name="runs">Length of each line; they are packed one after another.</param>
+    void Halo(PointF[] points, List<int> runs, (float Width, Color Colour)[] passes);
+
     /// <summary>Filled with the winding rule; the scene relies on that for limb-closed shapes.</summary>
     void Polygon(PointF[] points, int count, Color colour);
 
@@ -74,6 +82,18 @@ public interface IDrawTarget : IDisposable
     void Ellipse(float cx, float cy, float rx, float ry, Color colour, float width);
 
     void FillEllipse(float cx, float cy, float rx, float ry, Color colour);
+
+    /// <summary>
+    /// A disc that is solid out to <paramref name="hard"/> of its radius and falls smoothly to
+    /// nothing at the rim. What a ball of light looks like, and what stacking plain discs only
+    /// ever approximated.
+    /// </summary>
+    void SoftDisc(float cx, float cy, float radius, Color colour, float hard);
+
+    /// <summary>Confines drawing on the current layer to a disc until <see cref="Unclip"/>.</summary>
+    void ClipDisc(float cx, float cy, float radius);
+
+    void Unclip();
 
     void FillRect(RectangleF rect, Color colour);
 

@@ -24,6 +24,7 @@ public sealed class ConfigForm : Form
         "Label major cities",
         "Draw the latitude / longitude grid",
         "Show population as a haze that thins as people die",
+        "Colour coastlines by bloc, not in the original's blue",
         "CRT scanlines",
         "Show a different longitude on each monitor",
         "Draw with the GPU (Direct2D) when available",
@@ -35,7 +36,7 @@ public sealed class ConfigForm : Form
     private DarkSlider _speed, _globe, _glowStroke;
     private ComboBox _bloom;
     private NumericUpDown _fps;
-    private CheckBox _hud, _names, _grid, _scan, _perMonitor, _gpu, _population;
+    private CheckBox _hud, _names, _grid, _scan, _perMonitor, _gpu, _population, _blocCoasts;
     private Label _speedValue, _globeValue, _glowStrokeValue;
 
     public ConfigForm(Settings cfg)
@@ -150,9 +151,10 @@ public sealed class ConfigForm : Form
         _names = Check(CheckText[1], ref y);
         _grid = Check(CheckText[2], ref y);
         _population = Check(CheckText[3], ref y);
-        _scan = Check(CheckText[4], ref y);
-        _perMonitor = Check(CheckText[5], ref y);
-        _gpu = Check(CheckText[6], ref y);
+        _blocCoasts = Check(CheckText[4], ref y);
+        _scan = Check(CheckText[5], ref y);
+        _perMonitor = Check(CheckText[6], ref y);
+        _gpu = Check(CheckText[7], ref y);
 
         y += _em;
         int bw = (_content - _gap * 2) / 3;
@@ -323,6 +325,7 @@ public sealed class ConfigForm : Form
         _perMonitor.Checked = !_cfg.SpanMonitors;
         _gpu.Checked = _cfg.UseGpu;
         _population.Checked = _cfg.ShowPopulation;
+        _blocCoasts.Checked = _cfg.BlocCoasts;
     }
 
     private void Push()
@@ -339,6 +342,7 @@ public sealed class ConfigForm : Form
         _cfg.SpanMonitors = !_perMonitor.Checked;
         _cfg.UseGpu = _gpu.Checked;
         _cfg.ShowPopulation = _population.Checked;
+        _cfg.BlocCoasts = _blocCoasts.Checked;
     }
 
     /// <summary>A slider that obeys the palette; the themed TrackBar draws a white groove.</summary>

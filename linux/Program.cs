@@ -68,6 +68,7 @@ internal static unsafe class Program
         using var target = new SkiaTarget(cfg);
         target.Resize(w, h);
         var scene = new Scene(cfg, 0f, false);
+        Profile.On = true;
 
         float[] stamps = { 5f, 38f, 74f, 118f, 150f, 190f, 235f, 275f, 300f, 322f };
         const float step = 1f / 30f;
@@ -76,8 +77,22 @@ internal static unsafe class Program
 
         foreach (float mark in stamps)
         {
-            while (clock < mark) { world.Update(step); clock += step; }
-            scene.Draw(target, world, step);
+            while (clock < mark - 5f) { world.Update(step); clock += step; }
+
+            // Drawn on the way in as well, because place names and the banner fade over time.
+            var timer = new System.Diagnostics.Stopwatch();
+            int drawn = 0;
+            for (int n = 0; clock < mark; n++)
+            {
+                world.Update(step);
+                clock += step;
+                if (n % 5 != 0) continue;
+                timer.Start();
+                scene.Draw(target, world, step * 5f);
+                timer.Stop();
+                drawn++;
+            }
+            scene.Draw(target, world, 1e-3f);
 
             string path = Path.Combine(dir, $"f{i:00}_t{(int)mark:000}s_d{world.Defcon}.png");
             using (SKImage img = SKImage.FromBitmap(target.Frame))
@@ -85,10 +100,12 @@ internal static unsafe class Program
             using (FileStream fs = File.Create(path))
                 data.SaveTo(fs);
 
-            Console.WriteLine($"{Path.GetFileName(path)}  units {world.Units.Count}");
+            Console.WriteLine($"{Path.GetFileName(path)}  units {world.Units.Count}  "
+                            + $"{timer.Elapsed.TotalMilliseconds / Math.Max(1, drawn):0.0} ms a frame");
             i++;
         }
 
+        Console.WriteLine("time by stage, all frames (ms): " + Profile.Dump());
         Console.WriteLine($"wrote {i} frames to {Path.GetFullPath(dir)}");
         return 0;
     }

@@ -56,6 +56,10 @@ internal static class Program
                     Capture(cfg, args);
                     break;
 
+                case 'e':               // /e <file> - one explosion, moment by moment
+                    ExplosionStrip(cfg, args);
+                    break;
+
                 case 'r':               // /r <file> - which bloc owns what
                     Territory(args);
                     break;
@@ -69,7 +73,7 @@ internal static class Program
         {
             LogCrash(ex);
             // A screensaver must never leave a dialog sitting on a locked machine.
-            if (mode is not ('s' or 't' or 'p' or 'g' or 'x' or 'b' or 'm' or 'd'))
+            if (mode is not ('s' or 't' or 'p' or 'g' or 'x' or 'b' or 'm' or 'd' or 'e' or 'r'))
                 MessageBox.Show(ex.ToString(), "DEFCON Screensaver",
                                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
@@ -106,9 +110,8 @@ internal static class Program
 
         Profile.On = true;
         Geo.Load();
-        var world = new World(20260925);
-        using var target = new GdiTarget(cfg, IntPtr.Zero, false);
-        target.Resize(width, height);
+        var world = new World(ScenarioSeed);
+        using IDrawTarget target = OffscreenTarget(cfg, width, height);
         var scene = new Scene(cfg, 0f, false);
 
         if (args.Length > 4 && float.TryParse(args[4], out float camLat))
@@ -119,6 +122,10 @@ internal static class Program
         }
 
         float[] stamps = { 5f, 38f, 74f, 118f, 150f, 190f, 235f, 275f, 300f, 322f };
+        string wanted = Environment.GetEnvironmentVariable("DEFCON_STAMPS");
+        if (!string.IsNullOrWhiteSpace(wanted))
+            stamps = wanted.Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture))
+                           .OrderBy(v => v).ToArray();
         const float step = 1f / 30f;
         float clock = 0f;
         int i = 0;
@@ -126,11 +133,20 @@ internal static class Program
         var timer = System.Diagnostics.Stopwatch.StartNew();
         foreach (float mark in stamps)
         {
-            while (clock < mark) { world.Update(step); clock += step; }
+            while (clock < mark - 5f) { world.Update(step); clock += step; }
+
+            // Drawn on the way in, not just at the mark: the banner and the place names fade over
+            // time, and a scene that has never been drawn before is caught halfway through.
+            for (int n = 0; clock < mark; n++)
+            {
+                world.Update(step);
+                clock += step;
+                if (n % 5 == 0) scene.Draw(target, world, step * 5f);
+            }
 
             timer.Restart();
-            scene.Draw(target, world, step);
-            Bitmap frame = target.Frame;
+            scene.Draw(target, world, 1e-3f);
+            Bitmap frame = target is D2DTarget d2d ? d2d.Frame : ((GdiTarget)target).Frame;
             double ms = timer.Elapsed.TotalMilliseconds;
 
             string name = Path.Combine(dir, $"f{i:00}_t{(int)mark:000}s_d{world.Defcon}.png");
@@ -140,6 +156,40 @@ internal static class Program
             Console.WriteLine("    " + Profile.Dump());
             i++;
         }
+    }
+
+    /// <summary>
+    /// One warhead over the coast of Portugal, half on land and half on water, cut out at a
+    /// series of moments and laid side by side. What an explosion looks like is mostly how it
+    /// moves, and no single still shows that.
+    /// </summary>
+    private static void ExplosionStrip(Settings cfg, string[] args)
+    {
+        string outPath = args.Length > 1 ? args[1] : Path.Combine(Path.GetTempPath(), "defcon-blast.png");
+        const int w = 1920, h = 1080, cut = 300, across = 6;
+        float[] at = { 0.02f, 0.05f, 0.10f, 0.16f, 0.24f, 0.36f, 0.55f, 0.90f, 1.8f, 3.2f, 5.0f, 6.8f };
+
+        Geo.Load();
+        var world = new World(ScenarioSeed) { CameraLocked = true };
+        world.Units.Clear();
+        world.CamLat = 38.7f; world.CamLon = -9.1f;
+        using IDrawTarget target = OffscreenTarget(cfg, w, h);
+        var scene = new Scene(cfg, 0f, false);
+        scene.Draw(target, world, 4f);
+        world.Demonstrate(38.7f, -9.1f);
+        Blast blast = world.Blasts[0];
+
+        using var sheet = new Bitmap(cut * across, cut * ((at.Length + across - 1) / across));
+        using Graphics g = Graphics.FromImage(sheet);
+        for (int i = 0; i < at.Length; i++)
+        {
+            blast.T = at[i] / blast.Duration;
+            scene.Draw(target, world, 0.01f);
+            Bitmap frame = target is D2DTarget d2d ? d2d.Frame : ((GdiTarget)target).Frame;
+            g.DrawImage(frame, new Rectangle(cut * (i % across), cut * (i / across), cut, cut),
+                        new Rectangle((w - cut) / 2, (h - cut) / 2, cut, cut), GraphicsUnit.Pixel);
+        }
+        sheet.Save(outPath, System.Drawing.Imaging.ImageFormat.Png);
     }
 
     /// <summary>
@@ -241,9 +291,8 @@ internal static class Program
         ThreadPool.SetMinThreads(Environment.ProcessorCount, ioMin);
 
         Geo.Load();
-        var world = new World(20260925);
-        using var target = new GdiTarget(cfg, IntPtr.Zero, false);
-        target.Resize(width, height);
+        var world = new World(ScenarioSeed);
+        using IDrawTarget target = OffscreenTarget(cfg, width, height);
         var scene = new Scene(cfg, 0f, false);
         const float step = 1f / 60f;
 
@@ -285,6 +334,24 @@ internal static class Program
     }
 
     /// <summary>
+    /// Somewhere to draw that is not a window: Direct2D, as the saver itself uses, unless
+    /// DEFCON_BACKEND asks for the software path.
+    /// </summary>
+    private static IDrawTarget OffscreenTarget(Settings cfg, int width, int height)
+    {
+        string forced = Environment.GetEnvironmentVariable("DEFCON_BACKEND");
+        if (!string.Equals(forced, "gdi", StringComparison.OrdinalIgnoreCase) && cfg.UseGpu)
+            return D2DTarget.CreateOffscreen(cfg, width, height);
+        var gdi = new GdiTarget(cfg, IntPtr.Zero, false);
+        gdi.Resize(width, height);
+        return gdi;
+    }
+
+    /// <summary>The fixed scenario the diagnostics run, or another chosen with DEFCON_SEED.</summary>
+    private static int ScenarioSeed
+        => int.TryParse(Environment.GetEnvironmentVariable("DEFCON_SEED"), out int s) ? s : 20260925;
+
+    /// <summary>
     /// Runs the simulation headless and reports how ships actually move: how fast their
     /// headings swing, and how much of the time they are pinned against a coast.
     /// </summary>
@@ -294,7 +361,7 @@ internal static class Program
         float seconds = args.Length > 2 && float.TryParse(args[2], out float sec) ? sec : 240f;
 
         Geo.Load();
-        var world = new World(20260925);
+        var world = new World(ScenarioSeed);
         // Matches the frame step the saver runs at, so times found here line up with
         // DEFCON_FREEZE_AT when reproducing a moment on screen.
         const float step = 1f / 60f;
@@ -312,11 +379,21 @@ internal static class Program
         // ~0.008 degrees, which is below the precision of an acos-based great-circle distance.
         const float window = 0.5f;
         float clock = 0f, sampleClock = 0f;
+        var pace = new List<string>();
+        float nextPace = 60f;
 
         while (clock < seconds)
         {
             world.Update(step);
             clock += step;
+            if (clock >= nextPace)
+            {
+                nextPace += 15f;
+                pace.Add($"    {clock,4:0}s  defcon {world.Defcon}  in flight {world.Missiles.Count(m => m.Nuke),4}  " +
+                         $"blasts {world.Blasts.Count,3}  units {world.Units.Count,4}  " +
+                         $"launched {world.NukesLaunched,4}  stopped {world.NukesStopped,4}  " +
+                         $"landed {world.NukesLanded,4}  dead {world.TotalDead(),7:0.0}M");
+            }
             sampleClock += step;
             if (world.Lasers.Count > 0 && beamTimes.Count < 8 &&
                 (beamTimes.Count == 0 || clock - beamTimes[^1] > 1f))
@@ -396,6 +473,8 @@ internal static class Program
                            .DefaultIfEmpty(0).Max();
         sb.AppendLine($"  naval air: {aloft} aircraft aloft from {decks.Count} carriers, " +
                       $"busiest deck {fullest}");
+        sb.AppendLine("  pace of the exchange:");
+        foreach (string line in pace) sb.AppendLine(line);
         sb.AppendLine("  beams visible at: " + string.Join(", ", beamTimes.Select(v => $"{v:0.0}s")));
         File.WriteAllText(outPath, sb.ToString());
     }

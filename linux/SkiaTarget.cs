@@ -17,8 +17,8 @@ public sealed class SkiaTarget : IDrawTarget
     private int _w, _h;
     private float _ui = 1f;
 
-    private SKBitmap _back, _glow, _backdrop;
-    private SKCanvas _backCanvas, _glowCanvas, _canvas;
+    private SKBitmap _back, _glow, _blurred, _backdrop;
+    private SKCanvas _backCanvas, _glowCanvas, _blurCanvas, _canvas;
     private SKPaint _paint;
     private SKPaint[] _text;        // one per FontSlot; SkiaSharp 2.88 carries the font on the paint
     private float[] _fontSizes;
@@ -58,6 +58,8 @@ public sealed class SkiaTarget : IDrawTarget
             int gh = Math.Max(8, (int)(_h * GlowScaleValue));
             _glow = new SKBitmap(new SKImageInfo(gw, gh, SKColorType.Bgra8888, SKAlphaType.Premul));
             _glowCanvas = new SKCanvas(_glow);
+            _blurred = new SKBitmap(new SKImageInfo(gw, gh, SKColorType.Bgra8888, SKAlphaType.Premul));
+            _blurCanvas = new SKCanvas(_blurred);
         }
 
         _paint = new SKPaint
@@ -162,15 +164,19 @@ public sealed class SkiaTarget : IDrawTarget
         _canvas = _backCanvas;
         if (_glow == null) return;
 
-        // Skia has a real gaussian, so the glow does not need the downscale-then-upscale
-        // trick the GDI+ path uses to fake one.
-        float sigma = (_cfg.Bloom > 1 ? 7f : 3.5f) * _ui;
-        using var paint = new SKPaint { ImageFilter = SKImageFilter.CreateBlur(sigma, sigma) };
+        // Skia has a real gaussian, so the glow does not need the downscale-then-upscale trick
+        // the GDI+ path uses to fake one. The blur is done on the small layer, before it is
+        // enlarged: the result looks the same and there are a sixteenth of the pixels to do.
+        float sigma = (_cfg.Bloom > 1 ? 7f : 3.5f) * _ui * GlowScaleValue;
+        using (var blur = new SKPaint { ImageFilter = SKImageFilter.CreateBlur(sigma, sigma),
+                                        BlendMode = SKBlendMode.Src })
+            _blurCanvas.DrawBitmap(_glow, 0, 0, blur);
 
         var src = SKRect.Create(box.X * GlowScaleValue, box.Y * GlowScaleValue,
                                 box.Width * GlowScaleValue, box.Height * GlowScaleValue);
         var dst = SKRect.Create(box.X, box.Y, box.Width, box.Height);
-        _backCanvas.DrawBitmap(_glow, src, dst, paint);
+        using var paint = new SKPaint { FilterQuality = SKFilterQuality.Low };
+        _backCanvas.DrawBitmap(_blurred, src, dst, paint);
     }
 
     public void Scanlines(Rectangle box)
@@ -208,6 +214,32 @@ public sealed class SkiaTarget : IDrawTarget
         _canvas.DrawPath(path, Stroked(colour, width));
     }
 
+    public void Halo(PointF[] points, List<int> runs, (float Width, Color Colour)[] passes)
+    {
+        if (runs.Count == 0) return;
+        using var path = new SKPath();
+        int offset = 0;
+        foreach (int run in runs)
+        {
+            path.MoveTo(points[offset].X, points[offset].Y);
+            for (int i = 1; i < run; i++) path.LineTo(points[offset + i].X, points[offset + i].Y);
+            offset += run;
+        }
+
+        // In pairs, each twice as strong at the width in between. Drawn on the processor these are
+        // the dearest lines in the picture, and the blur that follows hides the coarser steps.
+        for (int i = 0; i < passes.Length; i += 2)
+        {
+            (float width, Color colour) = passes[i];
+            if (i + 1 < passes.Length)
+            {
+                width = (width + passes[i + 1].Width) * 0.5f;
+                colour = Color.FromArgb(Math.Min(255, colour.A + passes[i + 1].Colour.A), colour);
+            }
+            _canvas.DrawPath(path, Stroked(colour, width));
+        }
+    }
+
     public void Polygon(PointF[] points, int count, Color colour)
     {
         if (count < 3) return;
@@ -226,6 +258,39 @@ public sealed class SkiaTarget : IDrawTarget
 
     public void FillEllipse(float cx, float cy, float rx, float ry, Color colour)
         => _canvas.DrawOval(cx, cy, rx, ry, Filled(colour));
+
+    public void SoftDisc(float cx, float cy, float radius, Color colour, float hard)
+    {
+        if (radius < 0.3f || colour.A == 0) return;
+
+        hard = Math.Clamp(hard, 0f, 0.95f);
+        int n = SoftFall.Length;
+        var colours = new SKColor[n + 1];
+        var positions = new float[n + 1];
+        colours[0] = Sk(colour);
+        for (int i = 0; i < n; i++)
+        {
+            colours[i + 1] = new SKColor(colour.R, colour.G, colour.B, (byte)(colour.A * SoftFall[i]));
+            positions[i + 1] = hard + (1f - hard) * i / (n - 1);
+        }
+
+        using var shader = SKShader.CreateRadialGradient(new SKPoint(cx, cy), radius, colours, positions,
+                                                         SKShaderTileMode.Clamp);
+        using var paint = new SKPaint { Shader = shader, IsAntialias = true };
+        _canvas.DrawCircle(cx, cy, radius, paint);
+    }
+
+    private static readonly float[] SoftFall = { 1f, 0.90f, 0.66f, 0.40f, 0.19f, 0.06f, 0f };
+
+    public void ClipDisc(float cx, float cy, float radius)
+    {
+        using var path = new SKPath();
+        path.AddCircle(cx, cy, radius);
+        _canvas.Save();
+        _canvas.ClipPath(path, SKClipOperation.Intersect, true);
+    }
+
+    public void Unclip() => _canvas.Restore();
 
     public void FillRect(RectangleF rect, Color colour)
         => _canvas.DrawRect(rect.X, rect.Y, rect.Width, rect.Height, Filled(colour));
@@ -274,8 +339,10 @@ public sealed class SkiaTarget : IDrawTarget
     {
         _backCanvas?.Dispose(); _backCanvas = null;
         _glowCanvas?.Dispose(); _glowCanvas = null;
+        _blurCanvas?.Dispose(); _blurCanvas = null;
         _back?.Dispose(); _back = null;
         _glow?.Dispose(); _glow = null;
+        _blurred?.Dispose(); _blurred = null;
         _paint?.Dispose(); _paint = null;
 
         if (_text != null) foreach (SKPaint t in _text) t?.Dispose();

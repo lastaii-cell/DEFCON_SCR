@@ -43,7 +43,13 @@ internal static class Config
                 if (eq <= 0) continue;
 
                 string key = line[..eq].Trim().ToLowerInvariant();
-                string val = line[(eq + 1)..].Trim();
+                string val = line[(eq + 1)..];
+
+                // Every line this program writes carries a trailing comment. Leaving it on made
+                // each value unparseable, so edits to the file were silently ignored.
+                int note = val.IndexOf('#');
+                if (note >= 0) val = val[..note];
+                val = val.Trim();
 
                 switch (key)
                 {
@@ -57,6 +63,7 @@ internal static class Config
                     case "cities":      s.ShowCityNames = Flag(val, s.ShowCityNames); break;
                     case "grid":        s.ShowGrid = Flag(val, s.ShowGrid); break;
                     case "population":  s.ShowPopulation = Flag(val, s.ShowPopulation); break;
+                    case "bloccoasts":  s.BlocCoasts = Flag(val, s.BlocCoasts); break;
                 }
             }
             source = File_;
@@ -99,6 +106,7 @@ internal static class Config
             cities     = {Yes(s.ShowCityNames)}     # city labels
             grid       = {Yes(s.ShowGrid)}     # latitude / longitude grid
             population = {Yes(s.ShowPopulation)}     # haze over inhabited ground
+            bloccoasts = {Yes(s.BlocCoasts)}     # coastlines by bloc, not in the original's blue
 
             """);
     }
