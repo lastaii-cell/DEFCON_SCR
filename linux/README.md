@@ -5,13 +5,14 @@ line of drawing logic are the same files the Windows build uses — `Scene` draw
 `IDrawTarget`, so a platform only has to supply a back end. This one is Skia, with SDL for
 the window.
 
-> **Status: spike.** The drawing back end has been exercised by building it for Windows as
-> well and rendering the same deterministic frames the Windows build produces, which is how
-> the scanline raster and the general look were checked against it. The SDL window, the
-> texture upload and the event loop have all been run. What has *not* been tested is any of
-> it as a native Wayland client.
+> **Status: works, lightly tested.** The window has been run on a real Linux desktop through
+> X11, and each release has its drawing checked on Ubuntu with `--frames`. Full screen under a
+> tiling compositor, and running as a native Wayland client, have had little or no testing.
 
 ## Running it
+
+Download `defcon-saver-linux-x64.tar.gz` from the
+[releases page](https://github.com/lastaii-cell/DEFCON_SCR/releases), then:
 
 ```bash
 tar xzf defcon-saver-linux-x64.tar.gz

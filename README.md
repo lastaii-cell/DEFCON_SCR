@@ -98,6 +98,16 @@ see Known rough edges for why not.
 
 Build with `-SelfContained` to bundle the runtime and drop the dependency (59 MB instead of 2.4 MB).
 
+## Download
+
+Ready-built copies are on the [releases page](https://github.com/lastaii-cell/DEFCON_SCR/releases):
+
+- **Windows**: `DefconSaver.scr`. Needs the .NET 8 Desktop Runtime. Right-click it and choose
+  *Install*, or double-click to see it run. It is not code-signed, so Windows may ask you to
+  confirm the first time.
+- **Linux**: `defcon-saver-linux-x64.tar.gz`. .NET is included, and any desktop Linux already has the
+  two libraries it uses. See [linux/README.md](linux/README.md).
+
 ## Build
 
 ```powershell
