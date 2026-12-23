@@ -20,6 +20,7 @@ public sealed class Settings
     public bool UseGpu = true;         // Direct2D when available, GDI+ otherwise
     public bool ShowPopulation = true; // haze over inhabited ground
     public float GlowStroke = 1.8f;    // minimum stroke width inside the glow layer
+    public bool ShowBorders = true;    // country borders on land
     public bool BlocCoasts = false;    // coastlines in their owner's colour, not the original's blue
 
     public static Settings Load()
@@ -42,6 +43,7 @@ public sealed class Settings
             s.UseGpu = GetBool(k, "UseGpu", s.UseGpu);
             s.ShowPopulation = GetBool(k, "ShowPopulation", s.ShowPopulation);
             s.GlowStroke = GetFloat(k, "GlowStroke", s.GlowStroke, 0.9f, 3.0f);
+            s.ShowBorders = GetBool(k, "ShowBorders", s.ShowBorders);
             s.BlocCoasts = GetBool(k, "BlocCoasts", s.BlocCoasts);
         }
         catch { /* defaults are fine */ }
@@ -68,6 +70,7 @@ public sealed class Settings
             k.SetValue("UseGpu", UseGpu ? 1 : 0);
             k.SetValue("ShowPopulation", ShowPopulation ? 1 : 0);
             k.SetValue("GlowStroke", GlowStroke.ToString("0.##"));
+            k.SetValue("ShowBorders", ShowBorders ? 1 : 0);
             k.SetValue("BlocCoasts", BlocCoasts ? 1 : 0);
         }
         catch { /* read-only registry: run with defaults */ }

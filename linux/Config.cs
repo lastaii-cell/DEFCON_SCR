@@ -63,6 +63,7 @@ internal static class Config
                     case "cities":      s.ShowCityNames = Flag(val, s.ShowCityNames); break;
                     case "grid":        s.ShowGrid = Flag(val, s.ShowGrid); break;
                     case "population":  s.ShowPopulation = Flag(val, s.ShowPopulation); break;
+                    case "borders":     s.ShowBorders = Flag(val, s.ShowBorders); break;
                     case "bloccoasts":  s.BlocCoasts = Flag(val, s.BlocCoasts); break;
                 }
             }
@@ -106,6 +107,7 @@ internal static class Config
             cities     = {Yes(s.ShowCityNames)}     # city labels
             grid       = {Yes(s.ShowGrid)}     # latitude / longitude grid
             population = {Yes(s.ShowPopulation)}     # haze over inhabited ground
+            borders    = {Yes(s.ShowBorders)}     # country borders
             bloccoasts = {Yes(s.BlocCoasts)}     # coastlines by bloc, not in the original's blue
 
             """);

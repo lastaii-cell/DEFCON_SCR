@@ -47,6 +47,7 @@
   <ItemGroup>
     <Compile Include="*.cs" />
     <EmbeddedResource Include="../Assets/land.bin" Link="Assets/land.bin" />
+    <EmbeddedResource Include="../Assets/borders.bin" Link="Assets/borders.bin" />
   </ItemGroup>
 
   <ItemGroup>

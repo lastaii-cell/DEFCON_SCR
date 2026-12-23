@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Assets\land.bin" />
+    <EmbeddedResource Include="Assets\borders.bin" />
   </ItemGroup>
 
   <!-- The Linux host lives in linux/ and builds as its own project. -->

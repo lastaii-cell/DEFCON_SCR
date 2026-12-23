@@ -23,6 +23,7 @@ public static class Palette
 
     public static readonly Color LandNeutral = Color.FromArgb(255, 16, 28, 62);
     public static readonly Color Coast = Color.FromArgb(255, 146, 154, 255);
+    public static readonly Color Border = Color.FromArgb(170, 98, 100, 188);
     public static readonly Color CoastNeutral = Color.FromArgb(255, 96, 128, 186);
 
     /// <summary>The haze over inhabited ground, thinning as the people in it die.</summary>

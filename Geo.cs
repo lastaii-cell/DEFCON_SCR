@@ -69,7 +69,7 @@ public struct Cam
     }
 }
 
-/// <summary>One closed coastline ring, pre-resolved to unit-sphere vectors.</summary>
+/// <summary>One closed coastline ring, or one open border line, as unit-sphere vectors.</summary>
 public sealed class Ring
 {
     public float[] Px, Py, Pz;
@@ -90,6 +90,10 @@ public static class Geo
     public const int MaskH = 720;
 
     public static Ring[] Rings { get; private set; } = Array.Empty<Ring>();
+
+    /// <summary>Country borders on land. Open lines, and only ever drawn: nothing in the war uses them.</summary>
+    public static Ring[] Borders { get; private set; } = Array.Empty<Ring>();
+
     private static bool[] _land = Array.Empty<bool>();
 
     public static void ToVec(float latDeg, float lonDeg, out float x, out float y, out float z)
@@ -188,7 +192,8 @@ public static class Geo
     public static void Load()
     {
         if (Rings.Length > 0) return;
-        Rings = ReadRings();
+        Rings = ReadLines("land.bin", 0x4C474644u);         // DFGL
+        Borders = ReadLines("borders.bin", 0x42474644u);    // DFGB
         _land = BuildMask(Rings);
         foreach (Ring r in Rings)
         {
@@ -229,14 +234,14 @@ public static class Geo
         vz = px * uy - py * ux;
     }
 
-    private static Ring[] ReadRings()
+    private static Ring[] ReadLines(string file, uint magic)
     {
         Assembly asm = Assembly.GetExecutingAssembly();
-        using Stream s = asm.GetManifestResourceStream("DefconSaver.Assets.land.bin")
-                         ?? throw new InvalidOperationException("land.bin resource missing");
+        using Stream s = asm.GetManifestResourceStream("DefconSaver.Assets." + file)
+                         ?? throw new InvalidOperationException(file + " resource missing");
         using var br = new BinaryReader(s);
 
-        if (br.ReadUInt32() != 0x4C474644u) throw new InvalidDataException("bad land.bin magic");
+        if (br.ReadUInt32() != magic) throw new InvalidDataException("bad magic in " + file);
         br.ReadUInt16();                       // format version
         int ringCount = br.ReadUInt16();
 

@@ -48,7 +48,7 @@ The rules follow the game's where a demo that plays itself can use them:
   their period names.
 
 So does the look: a deep blue sea that brightens toward every coast, near-black land, one pale
-blue for all coastlines, ships and bases as side-on silhouettes, cities as diamonds, dashed
+blue for all coastlines with country borders in a dimmer one, ships and bases as side-on silhouettes, cities as diamonds, dashed
 missile tracks, and solid white fireballs.
 
 ## Orbital platforms
@@ -157,7 +157,7 @@ Stored under `HKCU\Software\DefconSaver`.
 - **Glow spread** — how far the bloom reaches, 0.9x to 3.0x. Strokes in the glow layer sit
   below a pixel at quarter scale, so this is the floor that keeps them visible
 - **Frame cap** — 20 to 120 fps; the loop also sheds a glow pass by itself if it cannot keep up
-- **HUD**, **city labels**, **lat/lon grid**, **CRT scanlines**
+- **HUD**, **city labels**, **lat/lon grid**, **country borders**, **CRT scanlines**
 - **A different longitude on each monitor** — on by default, so a multi-monitor setup reads as
   a bank of consoles rather than a mirror
 - **Draw with the GPU** — on by default; turn it off to force software rendering
@@ -191,8 +191,8 @@ off-screen with no frame cap and no display to wait for, 200 frames after 50 to 
 
 | Resolution | GDI+ | Direct2D |
 |---|---|---|
-| 1280 x 720 | 15.1 ms (p95 16.0), 66 fps | 11.5 ms (p95 12.9), 87 fps |
-| 1920 x 1080 | 23.0 ms (p95 24.9), 44 fps | 14.9 ms (p95 16.0), 67 fps |
+| 1280 x 720 | 16.6 ms (p95 17.8), 60 fps | 11.6 ms (p95 13.4), 86 fps |
+| 1920 x 1080 | 24.7 ms (p95 26.7), 41 fps | 15.5 ms (p95 16.8), 64 fps |
 
 The Direct2D figures include copying each frame back into a bitmap, which a real window does not
 do. On the software path the light along the coasts costs most, then the coastlines, the
@@ -294,11 +294,20 @@ Coastlines come from [Natural Earth](https://www.naturalearthdata.com/) 1:50m la
 public domain. `Assets\land.bin` is a 50 KB binary of 633 rings / 12,209 points, produced by
 Douglas-Peucker simplification and 16-bit quantisation of `ne_50m_land.geojson`.
 
-`land.bin` is committed, so building needs nothing else. To regenerate it — a different
-simplification tolerance, say — fetch the GeoJSON (the script's header says where) and run:
+Country borders are Natural Earth's too, from `ne_50m_admin_0_boundary_lines_land.geojson`:
+`Assets\borders.bin`, 17 KB, 390 lines / 4,161 points. They are today's borders, not those of the
+period the city names suggest, and disputed ones are drawn like any other, where Natural Earth
+puts them. The converter cuts each line off at the simplified coast, so that none stops short of
+it or runs out to sea, and adds points along the long straight ones so that they follow the
+curve of the globe. Nothing in the war uses them.
+
+Both files are committed, so building needs nothing else. To regenerate them — a different
+simplification tolerance, say — fetch the GeoJSON (each script's header says where) and run, in
+this order, since the borders are fitted to the coastlines:
 
 ```powershell
 python tools\make_land_bin.py ne_50m_land.geojson Assets\land.bin
+python tools\make_borders_bin.py ne_50m_admin_0_boundary_lines_land.geojson Assets\land.bin Assets\borders.bin
 ```
 
 ## Known rough edges
@@ -310,7 +319,8 @@ python tools\make_land_bin.py ne_50m_land.geojson Assets\land.bin
 - A landmass that is almost entirely behind the globe contributes a thin sliver of fill along
   the limb rather than its true silhouette. At that angle the difference is a pixel or two.
 - Inland seas that are holes in a land polygon (the Caspian, for one) are filled as land.
-- Bloc boundaries are still boxes, so the lines are straight where a real border would not be.
+- Bloc boundaries are still boxes and do not follow the country borders drawn on the map. It
+  shows only with coastlines coloured by bloc, where a colour can change part way along a country.
   The boxes are an ordered list and the first one containing a point wins, which lets a narrow
   claim sit ahead of a broad one; that is how Anatolia, southern Spain, the Caucasus, Greenland
   and the Primorsky coast are kept out of the blocs whose wide boxes would otherwise reach over
@@ -358,4 +368,4 @@ and is not the ancestor of any code in this repository.
 Third-party components:
 
 - [Vortice.Windows](https://github.com/amerkoleci/Vortice.Windows) (MIT) for the Direct2D bindings
-- [Natural Earth](https://www.naturalearthdata.com/) 1:50m land polygons, public domain
+- [Natural Earth](https://www.naturalearthdata.com/) 1:50m land polygons and boundary lines, public domain

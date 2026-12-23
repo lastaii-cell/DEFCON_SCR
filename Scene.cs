@@ -177,6 +177,9 @@ public sealed class Scene
         if (_cfg.ShowGrid && !_inGlow) DrawGraticule(ref cam, px);
         t = Profile.Mark("grid" + tag, t);
 
+        if (_cfg.ShowBorders && !_inGlow) DrawBorders(ref cam);
+        t = Profile.Mark("borders" + tag, t);
+
         DrawCoastlines(ref cam, px);
         t = Profile.Mark("coast" + tag, t);
 
@@ -384,6 +387,29 @@ public sealed class Scene
                 float rr = radius * i / rings;
                 _target.FillEllipse(sx, sy, rr, rr, ink);
             }
+        }
+    }
+
+    /// <summary>
+    /// Country borders: under the coastlines, well below them in brightness, and left out of the
+    /// glow, so that they divide the land without competing with anything on it.
+    /// </summary>
+    private void DrawBorders(ref Cam cam)
+    {
+        cam.Axis(out float axc, out float ayc, out float azc);
+        float minSpan = 1.6f / Math.Max(1f, cam.R), width = Stroke(1f);
+
+        PolyReset();
+        foreach (Ring r in Geo.Borders)
+        {
+            if (r.Span < minSpan) continue;
+            if (r.Ax * axc + r.Ay * ayc + r.Az * azc <= r.MinDot) continue;
+            for (int i = 0; i < r.Count; i++)
+            {
+                if (cam.Project(r.Px[i], r.Py[i], r.Pz[i], out float sx, out float sy) > 0f) PolyAdd(sx, sy);
+                else PolyFlush(Palette.Border, width);
+            }
+            PolyFlush(Palette.Border, width);
         }
     }
 

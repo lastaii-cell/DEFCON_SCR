@@ -23,6 +23,7 @@ public sealed class ConfigForm : Form
         "Show the DEFCON readout, tallies and log",
         "Label major cities",
         "Draw the latitude / longitude grid",
+        "Draw country borders",
         "Show population as a haze that thins as people die",
         "Colour coastlines by bloc, not in the original's blue",
         "CRT scanlines",
@@ -36,7 +37,7 @@ public sealed class ConfigForm : Form
     private DarkSlider _speed, _globe, _glowStroke;
     private ComboBox _bloom;
     private NumericUpDown _fps;
-    private CheckBox _hud, _names, _grid, _scan, _perMonitor, _gpu, _population, _blocCoasts;
+    private CheckBox _hud, _names, _grid, _scan, _perMonitor, _gpu, _population, _borders, _blocCoasts;
     private Label _speedValue, _globeValue, _glowStrokeValue;
 
     public ConfigForm(Settings cfg)
@@ -150,11 +151,12 @@ public sealed class ConfigForm : Form
         _hud = Check(CheckText[0], ref y);
         _names = Check(CheckText[1], ref y);
         _grid = Check(CheckText[2], ref y);
-        _population = Check(CheckText[3], ref y);
-        _blocCoasts = Check(CheckText[4], ref y);
-        _scan = Check(CheckText[5], ref y);
-        _perMonitor = Check(CheckText[6], ref y);
-        _gpu = Check(CheckText[7], ref y);
+        _borders = Check(CheckText[3], ref y);
+        _population = Check(CheckText[4], ref y);
+        _blocCoasts = Check(CheckText[5], ref y);
+        _scan = Check(CheckText[6], ref y);
+        _perMonitor = Check(CheckText[7], ref y);
+        _gpu = Check(CheckText[8], ref y);
 
         y += _em;
         int bw = (_content - _gap * 2) / 3;
@@ -325,6 +327,7 @@ public sealed class ConfigForm : Form
         _perMonitor.Checked = !_cfg.SpanMonitors;
         _gpu.Checked = _cfg.UseGpu;
         _population.Checked = _cfg.ShowPopulation;
+        _borders.Checked = _cfg.ShowBorders;
         _blocCoasts.Checked = _cfg.BlocCoasts;
     }
 
@@ -342,6 +345,7 @@ public sealed class ConfigForm : Form
         _cfg.SpanMonitors = !_perMonitor.Checked;
         _cfg.UseGpu = _gpu.Checked;
         _cfg.ShowPopulation = _population.Checked;
+        _cfg.ShowBorders = _borders.Checked;
         _cfg.BlocCoasts = _blocCoasts.Checked;
     }
 
