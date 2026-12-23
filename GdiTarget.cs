@@ -368,6 +368,21 @@ public sealed class GdiTarget : IDrawTarget
         if (_g.SmoothingMode != saved) _g.SmoothingMode = saved;
     }
 
+    public void FillShape(RectShape shape, float x, float y, Color colour)
+    {
+        if (shape.Rects.Length == 0) return;
+        using var path = new GraphicsPath(FillMode.Winding);
+        foreach (RectangleF r in shape.Rects) path.AddRectangle(new RectangleF(x + r.X, y + r.Y, r.Width, r.Height));
+
+        // GDI+ takes a pixel's centre to be its corner unless told otherwise, which would put
+        // every edge half a pixel out.
+        PixelOffsetMode saved = _g.PixelOffsetMode;
+        _g.PixelOffsetMode = PixelOffsetMode.Half;
+        _brush.Color = colour;
+        _g.FillPath(_brush, path);
+        _g.PixelOffsetMode = saved;
+    }
+
     public void DrawRect(RectangleF rect, Color colour, float width)
     {
         _pen.Color = colour;

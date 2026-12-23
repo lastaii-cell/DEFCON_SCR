@@ -295,6 +295,15 @@ public sealed class SkiaTarget : IDrawTarget
     public void FillRect(RectangleF rect, Color colour)
         => _canvas.DrawRect(rect.X, rect.Y, rect.Width, rect.Height, Filled(colour));
 
+    public void FillShape(RectShape shape, float x, float y, Color colour)
+    {
+        if (shape.Rects.Length == 0) return;
+        using var path = new SKPath { FillType = SKPathFillType.Winding };
+        foreach (RectangleF r in shape.Rects)
+            path.AddRect(new SKRect(x + r.Left, y + r.Top, x + r.Right, y + r.Bottom));
+        _canvas.DrawPath(path, Filled(colour));
+    }
+
     public void DrawRect(RectangleF rect, Color colour, float width)
         => _canvas.DrawRect(rect.X, rect.Y, rect.Width, rect.Height, Stroked(colour, width));
 

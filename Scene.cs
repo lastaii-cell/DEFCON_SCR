@@ -564,8 +564,8 @@ public sealed class Scene
         }
 
         _labelBoxes.Clear();
-        var small = new Lettering.Face(_target.FontSize(FontSlot.Small) * 0.62f);
-        var large = new Lettering.Face(_target.FontSize(FontSlot.Medium) * 0.66f);
+        var small = new Lettering.Face(_target.FontSize(FontSlot.Small) * 0.62f, moving: true);
+        var large = new Lettering.Face(_target.FontSize(FontSlot.Medium) * 0.66f, moving: true);
 
         foreach (int i in _labelOrder)
         {
@@ -596,7 +596,7 @@ public sealed class Scene
 
             float a = f * Math.Clamp(depth * 3f, 0f, 1f) * (c.Population >= 9f ? 0.62f : 0.5f);
             Color ink = c.Flash > 0f ? Palette.Hot(Palette.Label, c.Flash) : Palette.Label;
-            Lettering.Draw(_target, c.Name, box.X, box.Y, face, Palette.Fade(ink, Math.Min(1f, a + c.Flash * 0.4f)));
+            Lettering.DrawMoving(_target, c.Name, box.X, box.Y, face, Palette.Fade(ink, Math.Min(1f, a + c.Flash * 0.4f)));
         }
     }
 
@@ -1114,7 +1114,8 @@ public sealed class Scene
             }
             if (c.Text == null) continue;
 
-            var face = new Lettering.Face(_target.FontSize(c.Launch || c.Weight < 4f ? FontSlot.Medium : FontSlot.Big) * 0.68f);
+            var face = new Lettering.Face(_target.FontSize(c.Launch || c.Weight < 4f ? FontSlot.Medium : FontSlot.Big) * 0.68f,
+                                          moving: true);
             float tw = Lettering.Measure(c.Text, face);
             float x = Math.Clamp(sx - tw * 0.5f, 8f * _ui, Math.Max(8f * _ui, _target.Width - tw - 8f * _ui));
             float line = face.Height + 5f * _ui;
@@ -1130,8 +1131,8 @@ public sealed class Scene
             float y = top - face.Height - up * line;
             _calloutBoxes.Add(new RectangleF(x, y, tw, face.Height));
 
-            Lettering.Draw(_target, c.Text, x + 1f, y + 1f, face, Palette.Fade(Color.Black, a * 0.7f));
-            Lettering.Draw(_target, c.Text, x, y, face, Palette.Fade(Color.White, a));
+            Lettering.DrawMoving(_target, c.Text, x + 1f, y + 1f, face, Palette.Fade(Color.Black, a * 0.7f));
+            Lettering.DrawMoving(_target, c.Text, x, y, face, Palette.Fade(Color.White, a));
         }
     }
 

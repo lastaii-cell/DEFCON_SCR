@@ -14,6 +14,16 @@ public enum FontSlot
 public enum TextAlign { Left, Right, Centre }
 
 /// <summary>
+/// Rectangles that together make one shape, such as a line of lettering. Drawing the same object
+/// again lets a backend reuse whatever it worked out the first time.
+/// </summary>
+public sealed class RectShape
+{
+    public readonly RectangleF[] Rects;
+    public RectShape(RectangleF[] rects) => Rects = rects;
+}
+
+/// <summary>
 /// The drawing operations the scene needs, and nothing else. Two backends implement it: GDI+
 /// software rendering, which works anywhere, and Direct2D, which puts the same picture on the
 /// GPU. Keeping the scene written against this rather than against either one is what stops
@@ -96,6 +106,12 @@ public interface IDrawTarget : IDisposable
     void Unclip();
 
     void FillRect(RectangleF rect, Color colour);
+
+    /// <summary>
+    /// Fills a shape with its origin at the given point, which may fall between pixels. Where its
+    /// rectangles touch there is neither a seam nor a darker patch.
+    /// </summary>
+    void FillShape(RectShape shape, float x, float y, Color colour);
 
     void DrawRect(RectangleF rect, Color colour, float width);
 

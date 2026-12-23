@@ -60,6 +60,8 @@ public sealed class D2DTarget : IDrawTarget
     private ID2D1StrokeStyle _roundStroke, _lineStroke;
     private ID2D1EllipseGeometry _clip;
     private readonly Dictionary<(int Rgb, int Hard), ID2D1RadialGradientBrush> _soft = new();
+    private readonly Dictionary<RectShape, ID2D1GeometryRealization> _shapes = new();
+    private ID2D1DeviceContext1 _dc;       // the main target again, by its newer interface
 
     private D2DTarget(Settings cfg, IntPtr hwnd, bool minimal)
     {
@@ -165,6 +167,7 @@ public sealed class D2DTarget : IDrawTarget
         });
         _rt.AntialiasMode = AntialiasMode.PerPrimitive;
         _current = _rt;
+        _dc = _rt.QueryInterfaceOrNull<ID2D1DeviceContext1>();
         _brush = _rt.CreateSolidColorBrush(new Color4(1f, 1f, 1f, 1f));
 
         if (Bloom > 0)
@@ -522,6 +525,60 @@ public sealed class D2DTarget : IDrawTarget
         _current.FillRectangle(ToRect(rect), _brush);
     }
 
+    /// <summary>
+    /// Working a shape out afresh for every frame cost more than the rest of the labels put
+    /// together, so the prepared form is kept and only moved. Direct2D has had that since
+    /// Windows 8.1; before then, or off the main layer, the shape is filled the slow way.
+    /// </summary>
+    public void FillShape(RectShape shape, float x, float y, Color colour)
+    {
+        if (shape.Rects.Length == 0) return;
+        Flush();
+        _brush.Color = ToColor4(colour);
+        _current.Transform = Matrix3x2.CreateTranslation(x, y);
+        if (_dc != null && _current == _rt)
+        {
+            if (!_shapes.TryGetValue(shape, out ID2D1GeometryRealization ready))
+            {
+                if (_shapes.Count >= 256) ClearShapes();
+                using ID2D1PathGeometry geometry = Outline(shape);
+                _shapes[shape] = ready = _dc.CreateFilledGeometryRealization(geometry, 0.25f);
+            }
+            _dc.DrawGeometryRealization(ready, _brush);
+        }
+        else
+        {
+            using ID2D1PathGeometry geometry = Outline(shape);
+            _current.FillGeometry(geometry, _brush);
+        }
+        _current.Transform = Matrix3x2.Identity;
+    }
+
+    private ID2D1PathGeometry Outline(RectShape shape)
+    {
+        ID2D1PathGeometry geometry = _factory.CreatePathGeometry();
+        using ID2D1GeometrySink sink = geometry.Open();
+        sink.SetFillMode(FillMode.Winding);
+        Vector2[] rest = LineBuf(3);
+        foreach (RectangleF r in shape.Rects)
+        {
+            rest[0] = new Vector2(r.Right, r.Top);
+            rest[1] = new Vector2(r.Right, r.Bottom);
+            rest[2] = new Vector2(r.Left, r.Bottom);
+            sink.BeginFigure(new Vector2(r.Left, r.Top), FigureBegin.Filled);
+            sink.AddLines(rest);
+            sink.EndFigure(FigureEnd.Closed);
+        }
+        sink.Close();
+        return geometry;
+    }
+
+    private void ClearShapes()
+    {
+        foreach (ID2D1GeometryRealization r in _shapes.Values) r.Dispose();
+        _shapes.Clear();
+    }
+
     public void DrawRect(RectangleF rect, Color colour, float width)
     {
         Flush();
@@ -573,11 +630,13 @@ public sealed class D2DTarget : IDrawTarget
         _sky?.Dispose(); _sky = null;
         _ocean?.Dispose(); _ocean = null;
         ClearSoft();
+        ClearShapes();
         if (_formats != null) foreach (IDWriteTextFormat f in _formats) f?.Dispose();
         _formats = null;
         _glowBitmap?.Dispose(); _glowBitmap = null;
         _glowRt?.Dispose(); _glowRt = null;
         _brush?.Dispose(); _brush = null;
+        _dc?.Dispose(); _dc = null;
         _rt?.Dispose(); _rt = null;
         _current = null;
         if (_frameDc != IntPtr.Zero) { _frameG.ReleaseHdc(_frameDc); _frameDc = IntPtr.Zero; }
